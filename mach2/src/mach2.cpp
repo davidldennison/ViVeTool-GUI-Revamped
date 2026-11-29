@@ -93,6 +93,7 @@ int main(int argc, char *argv[], char *)
     catch (std::system_error & e)
     {
         std::cout << e.what() << ", " << std::hex << e.code() << std::endl;
+        return 1;
     }
     catch (std::exception& e)
     {

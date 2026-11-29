@@ -19,7 +19,7 @@ Imports AutoUpdaterDotNET, Newtonsoft.Json.Linq, Albacore.ViVe, System.Runtime.I
 ''' <summary>
 ''' ViVeTool GUI
 ''' </summary>
-Public Class GUI
+Partial Public Class GUI
     Private _gridFontSize As Single = 10.0F
     Private Const MinimumGridFontSize As Single = 9.0F
     Private Const MaximumGridFontSize As Single = 18.0F
@@ -452,7 +452,12 @@ Public Class GUI
             'Set Status Label
             Invoke(Sub() RLE_StatusLabel.Text = "Populating the Data Grid View... This can take a while.")
             'Clear Data Grid View
-            Invoke(Sub() RGV_MainGridView.Rows.Clear())
+            Invoke(Sub()
+                       ClearFeatureAreaFilter()
+                       RGV_MainGridView.Rows.Clear()
+                       ResetFeatureAreaCounts()
+                       UpdateFeatureAreaHome()
+                   End Sub)
 
             'For each line add a grid view entry
             Dim unsupportedGroupCount As Integer = 0
@@ -483,20 +488,22 @@ Public Class GUI
                         'Keep the feature visible, but report its state as unavailable instead of aborting the whole list.
                         Try
                             Dim State As String = RtlFeatureManager.QueryFeatureConfiguration(CUInt(featureIdText), FeatureConfigurationSection.Runtime).EnabledState.ToString
-                            Invoke(Sub() RGV_MainGridView.Rows.Add(featureName, featureIdText, State, LineStage))
+                            Invoke(Sub() AddCategorizedFeatureRow(featureName, featureIdText, State, LineStage))
                         Catch ex As NullReferenceException
-                            Invoke(Sub() RGV_MainGridView.Rows.Add(featureName, featureIdText, "Default", LineStage))
+                            Invoke(Sub() AddCategorizedFeatureRow(featureName, featureIdText, "Default", LineStage))
                         Catch ex As ArgumentException
                             If ex.Message <> "Group must not be more than 14" Then Throw
                             unsupportedGroupCount += 1
-                            Invoke(Sub() RGV_MainGridView.Rows.Add(featureName, featureIdText, "Unsupported (group 15)", LineStage))
+                            Invoke(Sub() AddCategorizedFeatureRow(featureName, featureIdText, "Unsupported (group 15)", LineStage))
                         End Try
                     End If
                 Next
                 'Move to the first row, remove the selection and change the Status Label to Done.
                 Invoke(Sub()
-                           RGV_MainGridView.CurrentRow = RGV_MainGridView.Rows.Item(0)
-                           RGV_MainGridView.CurrentRow = Nothing
+                           If RGV_MainGridView.Rows.Count > 0 Then
+                               RGV_MainGridView.CurrentRow = RGV_MainGridView.Rows.Item(0)
+                               RGV_MainGridView.CurrentRow = Nothing
+                           End If
                            If unsupportedGroupCount = 0 Then
                                RLE_StatusLabel.Text = "Done."
                            Else
@@ -508,6 +515,7 @@ Public Class GUI
                 Dim LineGroup As New Telerik.WinControls.Data.GroupDescriptor()
                 LineGroup.GroupNames.Add("FeatureInfo", ComponentModel.ListSortDirection.Ascending)
                 Invoke(Sub() RGV_MainGridView.GroupDescriptors.Add(LineGroup))
+                Invoke(Sub() ShowFeatureAreaHome())
             Catch ex As Exception
                 Invoke(Sub()
                            'Catch Any Exception that may occur
@@ -579,36 +587,53 @@ Public Class GUI
     ''' <param name="e">Default EventArgs</param>
     Private Sub BGW_PopulateGridView_DoWork(sender As Object, e As System.ComponentModel.DoWorkEventArgs) Handles BGW_PopulateGridView.DoWork
         If Not BGW_PopulateGridView.CancellationPending Then
+            Dim velocityRequest As VelocityFeatureListLoadRequest = TryCast(e.Argument, VelocityFeatureListLoadRequest)
+            Dim selectedBuild As String = If(velocityRequest Is Nothing, RDDL_Build.Text, velocityRequest.Build)
+
             'Debug
-            Diagnostics.Debug.WriteLine("Loading Build " & RDDL_Build.Text)
+            Diagnostics.Debug.WriteLine("Loading Build " & If(velocityRequest Is Nothing, RDDL_Build.Text, velocityRequest.DisplayName))
 
             'Remove all Group Descriptors
             Invoke(Sub() RGV_MainGridView.GroupDescriptors.Clear())
 
             'Set Status Label
-            Invoke(Sub() RLE_StatusLabel.Text = "Populating the Data Grid View... This can take a while.")
+            Invoke(Sub() RLE_StatusLabel.Text = If(velocityRequest Is Nothing, "Populating the Data Grid View... This can take a while.", "Loading " & velocityRequest.DisplayName & "... This can take a while."))
 
             'Clear Data Grid View
             'Fix for a weird Bug that happens randomly while clearing the rows if the search row has text in it
             Try
-                Invoke(Sub() RGV_MainGridView.Rows.Clear())
+                Invoke(Sub()
+                       ClearFeatureAreaFilter()
+                       RGV_MainGridView.Rows.Clear()
+                       ResetFeatureAreaCounts()
+                       UpdateFeatureAreaHome()
+                   End Sub)
             Catch ex As Exception
                 Diagnostics.Debug.WriteLine("Exception while clearing row. Build: " & RDDL_Build.Text & ". " & ex.Message)
             End Try
 
             'Prepare Web Client and download Build TXT
-            Dim WebClient As New WebClient With {
-                    .Encoding = System.Text.Encoding.UTF8
-                }
-            Dim path As String = IO.Path.GetTempPath & RDDL_Build.Text & ".txt"
-            WebClient.DownloadFile("https://raw.githubusercontent.com/riverar/mach2/master/features/" & RDDL_Build.Text & ".txt", path)
+            Dim downloadedTempPath As String = Nothing
+            Dim featureListLines As String()
+            If velocityRequest IsNot Nothing Then
+                featureListLines = IO.File.ReadAllLines(velocityRequest.LocalPath)
+            Else
+                Dim WebClient As New WebClient With {
+                        .Encoding = System.Text.Encoding.UTF8
+                    }
+                downloadedTempPath = IO.Path.GetTempPath & RDDL_Build.Text & ".txt"
+                WebClient.DownloadFile("https://raw.githubusercontent.com/riverar/mach2/master/features/" & RDDL_Build.Text & ".txt", downloadedTempPath)
+                featureListLines = IO.File.ReadAllLines(downloadedTempPath)
+            End If
 
             'For each line add a grid view entry
-            For Each Line In IO.File.ReadAllLines(path)
+            For Each Line In featureListLines
 
                 'Check Line Stage, used for Grouping
                 Try
-                    If CInt(RDDL_Build.Text) >= 17704 Then
+                    Dim buildNumber As Integer
+                    Dim buildPart As String = selectedBuild.Split("."c)(0)
+                    If Integer.TryParse(buildPart, buildNumber) AndAlso buildNumber >= 17704 Then
                         If Line = "## Unknown:" Then
                             LineStage = "Modifiable"
                         ElseIf Line = "## Always Enabled:" Then
@@ -640,28 +665,31 @@ Public Class GUI
                     'RtlFeatureManager.QueryFeatureConfiguration will return Enabled, Disabled or throw a NullReferenceException for Default
                     Try
                         Dim State As String = RtlFeatureManager.QueryFeatureConfiguration(CUInt(Str(1)), FeatureConfigurationSection.Runtime).EnabledState.ToString
-                        Invoke(Sub() RGV_MainGridView.Rows.Add(Str(0), Str(1), State, LineStage))
+                        Invoke(Sub() AddCategorizedFeatureRow(Str(0), Str(1), State, LineStage))
                     Catch ex As ArgumentException
                         If ex.Message = "Group must not be more than 14" Then
-                            Invoke(Sub() RGV_MainGridView.Rows.Add(Str(0), Str(1), "Unsupported (group 15)", LineStage))
+                            Invoke(Sub() AddCategorizedFeatureRow(Str(0), Str(1), "Unsupported (group 15)", LineStage))
                         Else
-                            Invoke(Sub() RGV_MainGridView.Rows.Add(Str(0), Str(1), "Default", LineStage))
+                            Invoke(Sub() AddCategorizedFeatureRow(Str(0), Str(1), "Default", LineStage))
                         End If
                     Catch ex As Exception
-                        Invoke(Sub() RGV_MainGridView.Rows.Add(Str(0), Str(1), "Default", LineStage))
+                        Invoke(Sub() AddCategorizedFeatureRow(Str(0), Str(1), "Default", LineStage))
                     End Try
                 End If
             Next
 
             'Move to the first row, remove the selection and change the Status Label to Done.
             Invoke(Sub()
-                       RGV_MainGridView.CurrentRow = RGV_MainGridView.Rows.Item(0)
-                       RGV_MainGridView.CurrentRow = Nothing
-                       RLE_StatusLabel.Text = "Done."
+                       If RGV_MainGridView.Rows.Count > 0 Then
+                           RGV_MainGridView.CurrentRow = RGV_MainGridView.Rows.Item(0)
+                           RGV_MainGridView.CurrentRow = Nothing
+                       End If
+                       RLE_StatusLabel.Text = If(velocityRequest Is Nothing, "Done.", "Done. Loaded " & velocityRequest.DisplayName & ".")
+                       ShowFeatureAreaHome()
                    End Sub)
 
             'Delete Feature List from %TEMP%
-            IO.File.Delete(path)
+            If downloadedTempPath IsNot Nothing Then IO.File.Delete(downloadedTempPath)
 
             'Enable Grouping
             Dim LineGroup As New Telerik.WinControls.Data.GroupDescriptor()
@@ -694,6 +722,7 @@ Public Class GUI
 
         'Enable the Build Combo Box
         RDDL_Build.Enabled = True
+        ShowFeatureAreaHome()
     End Sub
 
     ''' <summary>
@@ -781,6 +810,18 @@ Public Class GUI
     ''' <param name="FeatureEnabledState">Specifies what Enabled State the Feature should be in. Can be either Enabled, Disabled or Default</param>
     Private Sub SetConfig(FeatureEnabledState As FeatureEnabledState, selectedRow As GridViewRowInfo, featureId As UInteger)
         Try
+            If selectedRow Is Nothing OrElse selectedRow.Cells.Count = 0 Then
+                RLE_StatusLabel.Text = "No feature is selected."
+                Return
+            End If
+
+            If featureId = 0UI Then
+                RLE_StatusLabel.Text = "This feature has no resolved ID, so it cannot be changed."
+                MessageBox.Show("This feature has an unresolved ID (0). Resolve its ID before changing its configuration.",
+                                "Feature ID unavailable", MessageBoxButtons.OK, MessageBoxIcon.Information)
+                Return
+            End If
+
             'Initialize Variables
             Dim _enabledStateOptions, _variant, _variantPayloadKind, _variantPayload, _group As Integer
             _enabledStateOptions = 1
@@ -804,9 +845,16 @@ Public Class GUI
             'On Successful Operations; 
             'RtlFeatureManager.SetBootFeatureConfigurations(_configs) returns True
             'and RtlFeatureManager.SetLiveFeatureConfigurations(_configs, FeatureConfigurationSection.Runtime) returns 0
-            If Not RtlFeatureManager.SetBootFeatureConfigurations(_configs) OrElse RtlFeatureManager.SetLiveFeatureConfigurations(_configs, FeatureConfigurationSection.Runtime) >= 1 Then
+            Dim bootConfigurationAccepted As Boolean = RtlFeatureManager.SetBootFeatureConfigurations(_configs)
+            Dim runtimeStatus As Integer = Integer.MaxValue
+            If bootConfigurationAccepted Then
+                runtimeStatus = RtlFeatureManager.SetLiveFeatureConfigurations(_configs, FeatureConfigurationSection.Runtime)
+            End If
+            If Not bootConfigurationAccepted OrElse runtimeStatus >= 1 Then
                 'Set Status Label
-                RLE_StatusLabel.Text = "An error occurred while setting a feature configuration for " & Convert.ToString(selectedRow.Cells(0).Value)
+                RLE_StatusLabel.Text = If(Not bootConfigurationAccepted,
+                    "Windows rejected the boot configuration for " & Convert.ToString(selectedRow.Cells(0).Value),
+                    "Boot configuration was accepted, but runtime update failed (" & runtimeStatus.ToString() & ") for " & Convert.ToString(selectedRow.Cells(0).Value))
 
                 'Fancy Message Box
                 Dim RTD As New RadTaskDialogPage With {

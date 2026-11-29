@@ -1,11 +1,30 @@
 # ViVeTool-GUI-Revamped
 
-An experimental companion to `ViVeTool-GUI-OG`. This repository starts from the same verified source snapshot and bug fixes as OG, then provides a separate place for larger features.
+An experimental companion to `ViVeTool-GUI-OG`. This repository starts from the verified OG snapshot and keeps larger usability and feature-discovery work separate.
 
-The initial snapshot is only the fixed baseline. The following ideas are planned, not implemented:
+## Current Revamped features
+
+- Right-click a feature row for feature information, known bundles or related IDs, dependency notes, and a Google search for `vivetool id <feature-id>`.
+- Use **Ctrl+Shift+F** for typo-tolerant fuzzy search across the currently visible feature rows. It does not reset the grid's existing search.
+- Open **Explain IDs and feature states** from the grid context menu for plain-language notes about ID 0, runtime states, and scanner categories.
+- Rows whose names contain a documented acronym or naming prefix show a small clickable **Guide** badge. For ID 0 rows, feature details also show the matching clue as a cautious naming hint. See [FEATURE-NAMING-GUIDE.md](FEATURE-NAMING-GUIDE.md).
+
+The relationship catalog in `ViVeTool-GUI/vivetool-gui/FeatureRelationships.json` is a small, local, build-scoped collection derived from the [Pureinfotech feature-code guide](https://pureinfotech.com/vivetool-codes-enable-features-windows-11/). The guide sometimes lists IDs together without saying which one depends on another, so the UI labels those as related sets or options. Only entries explicitly called prerequisites are labeled as prerequisite sets. A missing catalog entry does not prove that a feature has no dependency, and a listed relationship may not apply to every Windows build.
+
+The app does not call AI services or fetch relationship data automatically. Google and the source guide open in the browser only when the user chooses those menu items.
+
+The naming badge uses the local, source-controlled `ViVeTool-GUI/vivetool-gui/FeatureNamingGuide.json` catalog. It does not infer an ID or feature behavior from a name clue.
+
+## Windows Velocity feature lists
+
+The **Lists** button opens a picker for the community-maintained [windows-velocity-feature-lists repository](https://github.com/phantomofearth/windows-velocity-feature-lists). **Refresh** reads the latest `main` commit and discovers available channel, architecture, and build text files. **Load** downloads only the selected `.txt` file, validates its format, and passes it through the existing feature-grid loader. The download is pinned to the catalog commit so the selected entry cannot change between refresh and download.
+
+Lists are cached under `%LOCALAPPDATA%\ViVeTool-GUI\FeatureLists\Velocity\<commit>\`. No list contents are bundled with this application. The picker does not substitute a nearby build when an exact one is absent; users should choose a list matching their Windows channel and build. The upstream repository has no GitHub release package, so the picker reads its source tree directly.
+
+## Planned next
 
 - Add configurable symbol scan locations.
 - Enrich ambiguous feature names with Windows metadata or other local system information.
-- Offer optional AI explanations for features, with clear control over any outbound requests.
+- Offer optional AI explanations with clear control over any outbound requests.
 
-Keeping this work separate lets users who want only the conservative fixes stay on OG. See [UPSTREAMS.md](UPSTREAMS.md) for source provenance and included fixes.
+See [UPSTREAMS.md](UPSTREAMS.md) for source provenance and the inherited OG fixes.

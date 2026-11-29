@@ -1,0 +1,154 @@
+{
+  "entries": [
+    {
+      "term": "CBS",
+      "expansion": "Component-Based Servicing",
+      "matchPattern": "(?<![A-Za-z0-9])CBS(?=[A-Z0-9_]|$)",
+      "nameClue": "May point to Windows component servicing, update installation, or component-store work. The name does not identify the exact operation.",
+      "appearances": 1352,
+      "distinctNames": 58,
+      "snapshots": 157,
+      "sourceUrl": "https://learn.microsoft.com/en-us/windows/deployment/update/servicing-stack-updates"
+    },
+    {
+      "term": "MDM",
+      "expansion": "Mobile Device Management",
+      "matchPattern": "(?<![A-Za-z0-9])MDM(?=[A-Z0-9_]|$)",
+      "nameClue": "May point to device enrollment, policy, configuration, or management behavior.",
+      "appearances": 785,
+      "distinctNames": 16,
+      "snapshots": 166,
+      "sourceUrl": "https://learn.microsoft.com/en-us/windows/client-management/device-update-management"
+    },
+    {
+      "term": "OOBE",
+      "expansion": "Out-of-Box Experience",
+      "matchPattern": "(?<![A-Za-z0-9])OOBE(?=[A-Z0-9_]|$)",
+      "nameClue": "May point to first-run setup, provisioning, or setup screens.",
+      "appearances": 2445,
+      "distinctNames": 25,
+      "snapshots": 164,
+      "sourceUrl": "https://learn.microsoft.com/en-us/windows-hardware/customize/desktop/customize-oobe-in-windows-11"
+    },
+    {
+      "term": "UAC",
+      "expansion": "User Account Control",
+      "matchPattern": "(?<![A-Za-z0-9])UAC(?=[A-Z0-9_]|$)",
+      "nameClue": "May point to elevation prompts, consent, or administrator-privilege behavior.",
+      "appearances": 383,
+      "distinctNames": 8,
+      "snapshots": 167,
+      "sourceUrl": "https://learn.microsoft.com/en-us/windows/security/application-security/application-control/user-account-control/"
+    },
+    {
+      "term": "WNS",
+      "expansion": "Windows Notification Services",
+      "matchPattern": "(?<![A-Za-z0-9])WNS(?=[A-Z0-9_]|$)",
+      "nameClue": "May point to push notifications or notification delivery.",
+      "appearances": 398,
+      "distinctNames": 10,
+      "snapshots": 167,
+      "sourceUrl": "https://learn.microsoft.com/en-us/windows/client-management/push-notification-windows-mdm"
+    },
+    {
+      "term": "DXGI",
+      "expansion": "DirectX Graphics Infrastructure",
+      "matchPattern": "(?<![A-Za-z0-9])DXGI(?=[A-Z0-9_]|$)",
+      "nameClue": "May point to graphics adapters, frame presentation, buffers, or display paths.",
+      "appearances": 2827,
+      "distinctNames": 54,
+      "snapshots": 168,
+      "sourceUrl": "https://learn.microsoft.com/en-us/windows/win32/direct3ddxgi/dx-graphics-dxgi"
+    },
+    {
+      "term": "AMSI",
+      "expansion": "Antimalware Scan Interface",
+      "matchPattern": "(?<![A-Za-z0-9])AMSI(?=[A-Z0-9_]|$)",
+      "nameClue": "May point to content-scanning integration with antimalware products.",
+      "appearances": 166,
+      "distinctNames": 2,
+      "snapshots": 166,
+      "sourceUrl": "https://learn.microsoft.com/en-us/windows/win32/amsi/antimalware-scan-interface-portal"
+    },
+    {
+      "term": "DWM",
+      "expansion": "Desktop Window Manager",
+      "matchPattern": "(?<![A-Za-z0-9])DWM(?=[A-Z0-9_]|$)",
+      "nameClue": "May point to desktop composition, window presentation, or related visual behavior.",
+      "appearances": 398,
+      "distinctNames": 14,
+      "snapshots": 161,
+      "sourceUrl": "https://learn.microsoft.com/en-us/windows/win32/dwm/dwm-overview"
+    },
+    {
+      "term": "LSA",
+      "expansion": "Local Security Authority",
+      "matchPattern": "(?<![A-Za-z0-9])LSA(?=[A-Z0-9_]|$)",
+      "nameClue": "May point to authentication, sign-in, credentials, or related security behavior.",
+      "appearances": 200,
+      "distinctNames": 4,
+      "snapshots": 168,
+      "sourceUrl": "https://learn.microsoft.com/en-us/windows/security/identity-protection/lsa-protection"
+    },
+    {
+      "term": "ETW",
+      "expansion": "Event Tracing for Windows",
+      "matchPattern": "(?<![A-Za-z0-9])ETW(?=[A-Z0-9_]|$)",
+      "nameClue": "May point to tracing, event collection, or diagnostic instrumentation.",
+      "appearances": 69,
+      "distinctNames": 7,
+      "snapshots": 48,
+      "sourceUrl": "https://learn.microsoft.com/en-us/windows/win32/etw/about-event-tracing"
+    },
+    {
+      "term": "MSRC",
+      "expansion": "Microsoft Security Response Center",
+      "matchPattern": "(?<![A-Za-z0-9])MSRC[0-9]+",
+      "nameClue": "This prefix appears in many symbolic names, often followed by digits. The dumps do not show that the digits are a public MSRC case number or tell us the feature's purpose.",
+      "appearances": 63499,
+      "distinctNames": 2292,
+      "snapshots": 167,
+      "sourceUrl": "https://learn.microsoft.com/en-us/compliance/assurance/assurance-security-incident-management"
+    },
+    {
+      "term": "Servicing_",
+      "expansion": "Observed servicing prefix",
+      "matchPattern": "^Servicing_",
+      "nameClue": "A broad servicing or update-maintenance label. The following text may suggest an area or action, but this prefix alone does not prove the feature is a CBS feature.",
+      "appearances": 101898,
+      "distinctNames": 3437,
+      "snapshots": 168,
+      "sourceUrl": "https://github.com/phantomofearth/windows-velocity-feature-lists/tree/887f6033eb94583b2521d39ce750b4b6bb30955f"
+    },
+    {
+      "term": "Enable_",
+      "expansion": "Observed action prefix",
+      "matchPattern": "^Enable_",
+      "nameClue": "The name starts with Enable_. This suggests an enable-related code path, but it does not tell you the feature's current state or how to configure it.",
+      "appearances": 83,
+      "distinctNames": 3,
+      "snapshots": 70,
+      "sourceUrl": "https://github.com/phantomofearth/windows-velocity-feature-lists/tree/887f6033eb94583b2521d39ce750b4b6bb30955f"
+    },
+    {
+      "term": "Disable_",
+      "expansion": "Observed action prefix",
+      "matchPattern": "^Disable_",
+      "nameClue": "The name starts with Disable_. This suggests a disable-related code path, but it does not tell you the feature's current state or how to configure it.",
+      "appearances": 35,
+      "distinctNames": 2,
+      "snapshots": 35,
+      "sourceUrl": "https://github.com/phantomofearth/windows-velocity-feature-lists/tree/887f6033eb94583b2521d39ce750b4b6bb30955f"
+    },
+    {
+      "term": "Fix_",
+      "expansion": "Observed action prefix",
+      "matchPattern": "^Fix_",
+      "nameClue": "The name starts with Fix_. This suggests a fix or workaround related code path; it does not establish the underlying issue or effect.",
+      "appearances": 45,
+      "distinctNames": 5,
+      "snapshots": 16,
+      "sourceUrl": "https://github.com/phantomofearth/windows-velocity-feature-lists/tree/887f6033eb94583b2521d39ce750b4b6bb30955f"
+    }
+  ]
+}

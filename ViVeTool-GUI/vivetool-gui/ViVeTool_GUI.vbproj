@@ -123,6 +123,10 @@
     <Compile Include="GUI.vb">
       <SubType>Form</SubType>
     </Compile>
+    <Compile Include="FeatureAreas.vb" />
+    <Compile Include="FeatureTools.vb" />
+    <Compile Include="VelocityFeatureLists.vb" />
+    <Compile Include="FeatureNamingGuide.vb" />
     <Compile Include="GUI.Designer.vb">
       <DependentUpon>GUI.vb</DependentUpon>
       <SubType>Form</SubType>
@@ -206,6 +210,16 @@
     <Content Include="Images\icons8_toggle_off_24.png" />
     <Content Include="Images\icons8_toggle_on_24.png" />
     <Content Include="Images\settings_system_daydream.ico" />
+    <Content Include="FeatureRelationships.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="FeatureNamingGuide.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\..\FEATURE-NAMING-GUIDE.md">
+      <Link>FEATURE-NAMING-GUIDE.md</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\ViVeTool-GUI.FeatureScanner\ViVeTool_GUI.FeatureScanner.vbproj">

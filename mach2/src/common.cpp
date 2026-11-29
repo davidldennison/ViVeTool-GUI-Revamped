@@ -46,7 +46,9 @@ void ThrowIf(bool b)
 {
     if (b)
     {
-        throw std::system_error{ false, std::system_category() };
+        // A default-constructed error code is zero, which formats as
+        // "The operation completed successfully" and can hide real failures.
+        throw std::system_error{ HRESULT_FROM_WIN32(ERROR_GEN_FAILURE), std::system_category() };
     }
 }
 

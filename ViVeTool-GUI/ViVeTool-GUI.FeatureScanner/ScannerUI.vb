@@ -372,6 +372,15 @@ Public Class ScannerUI
         RTB_PDBDownloadStatus.AppendText("[" & Date.Now.TimeOfDay.Hours & ":" & Date.Now.TimeOfDay.Minutes & "] Symbol " & e.Name & " downloaded." & vbNewLine)
     End Sub
 
+    Private Function GetMatchingImageRoot() As String
+        Dim windowsPath = Environment.GetFolderPath(Environment.SpecialFolder.Windows)
+        Dim imageRoot = IO.Path.GetPathRoot(windowsPath)
+        If String.IsNullOrWhiteSpace(imageRoot) Then
+            Throw New InvalidOperationException("Could not determine the Windows volume root for image matching.")
+        End If
+        Return imageRoot
+    End Function
+
     ''' <summary>
     ''' Scan the PDB Files. Will also create and start a new Thread that calls ScanPDBFiles_Calculation
     ''' </summary>
@@ -386,7 +395,8 @@ Public Class ScannerUI
         'Scan the .pdb files
         With Proc.StartInfo
             .FileName = Application.StartupPath & "\mach2.exe" 'Path to mach2.exe
-            .Arguments = "scan """ & My.Settings.SymbolPath & """ -i """ & My.Settings.SymbolPath & """ -o """ & My.Settings.SymbolPath & "\" & BuildNumber & ".txt"" -u -s"
+            Dim matchingImageRoot = GetMatchingImageRoot()
+            .Arguments = "scan """ & My.Settings.SymbolPath & """ -i " & matchingImageRoot & " -o """ & My.Settings.SymbolPath & "\" & BuildNumber & ".txt"" -u -s"
             .WorkingDirectory = Application.StartupPath 'Set the Working Directory to the path of mach2
             .UseShellExecute = True 'mach2 will crash without this
             .CreateNoWindow = False 'Create a Window
@@ -395,29 +405,60 @@ Public Class ScannerUI
             .RedirectStandardOutput = False 'mach2 will crash without this
         End With
 
-        'Rescan until the Exitcode is 0
-        Dim mach2_ExitCode As Integer = 1
-        Do Until mach2_ExitCode = 0
-            Proc.Start()
-            Proc.WaitForExit()
-
-            If Proc.ExitCode >= 1 Then
-                Invoke(Sub()
-                           Dim RTD As New RadTaskDialogPage With {
-                                .Caption = " An Error occurred",
-                                .Heading = "An Error occurred",
-                                .Text = "An Error occurred while scanning the symbol files." & vbNewLine & vbNewLine & "The application will attempt to rescan the symbol folder.",
-                                .Icon = RadTaskDialogIcon.ShieldErrorRedBar
-                            }
-                           'Show the Message Box
-                           RadTaskDialog.ShowDialog(RTD)
-                       End Sub)
-            Else
-                mach2_ExitCode = 0
+        Dim scanSucceeded As Boolean = False
+        Try
+            If Not IO.Directory.Exists(My.Settings.SymbolPath) Then
+                Throw New IO.DirectoryNotFoundException("The configured symbol folder does not exist: " & My.Settings.SymbolPath)
             End If
-        Loop
+            If Not IO.File.Exists(Proc.StartInfo.FileName) Then
+                Throw New IO.FileNotFoundException("Mach2 was not found next to the feature scanner.", Proc.StartInfo.FileName)
+            End If
 
-        'Disable the current tab and move to the Done Tab
+            Do
+                Proc.Start()
+                Proc.WaitForExit()
+
+                If Proc.ExitCode = 0 Then
+                    Dim scanOutputPath = IO.Path.Combine(My.Settings.SymbolPath, BuildNumber & ".txt")
+                    If Not IO.File.Exists(scanOutputPath) OrElse New IO.FileInfo(scanOutputPath).Length = 0 Then
+                        Throw New IO.InvalidDataException("Mach2 reported success but did not create a non-empty feature list: " & scanOutputPath)
+                    End If
+                    Dim scanErrorPath = scanOutputPath & ".scan-errors.txt"
+                    If IO.File.Exists(scanErrorPath) Then
+                        Dim firstErrorReportLine = IO.File.ReadLines(scanErrorPath).FirstOrDefault()
+                        If Not String.IsNullOrWhiteSpace(firstErrorReportLine) AndAlso
+                           firstErrorReportLine.IndexOf("skipped 0 PDB", StringComparison.OrdinalIgnoreCase) < 0 Then
+                            Invoke(Sub() MessageBox.Show("Mach2 completed with one or more unreadable PDB files. The feature list may be partial." & vbNewLine & vbNewLine &
+                                                         "Review the PDB error report before relying on missing IDs:" & vbNewLine & scanErrorPath,
+                                                         "Feature scan completed with warnings", MessageBoxButtons.OK, MessageBoxIcon.Warning))
+                        End If
+                    End If
+                    scanSucceeded = True
+                    Exit Do
+                End If
+
+                Dim retryChoice As DialogResult = DialogResult.Cancel
+                Invoke(Sub()
+                           retryChoice = MessageBox.Show(
+                               "Mach2 could not complete the symbol scan (exit code " & Proc.ExitCode.ToString() & ")." & vbNewLine &
+                               "Check the console for details. Retry the scan?",
+                               "Feature scan failed", MessageBoxButtons.RetryCancel, MessageBoxIcon.Error, MessageBoxDefaultButton.Button2)
+                       End Sub)
+                If retryChoice <> DialogResult.Retry Then Exit Do
+            Loop
+        Catch ex As Exception
+            Invoke(Sub()
+                       MessageBox.Show("The feature scan could not be started or completed." & vbNewLine & vbNewLine & ex.Message,
+                                       "Feature scan failed", MessageBoxButtons.OK, MessageBoxIcon.Error)
+                   End Sub)
+        End Try
+
+        If Not scanSucceeded Then
+            Invoke(Sub() RTB_PDBDownloadStatus.AppendText("Scan failed or was cancelled. Correct the error and start a new scan." & vbNewLine))
+            Return
+        End If
+
+        'Disable the current tab and move to the Done Tab only after a successful scan.
         Invoke(Sub()
                    RPVP_Done.Enabled = True
                    RPV_Main.SelectedPage = RPVP_Done
@@ -627,6 +668,9 @@ Public Class ScannerUI
     ''' <param name="sender">Default sender Object</param>
     ''' <param name="e">Default EventArgs</param>
     Private Sub ScannerUI_Load(sender As Object, e As EventArgs) Handles MyBase.Load
+        Dim matchingImageRoot = GetMatchingImageRoot()
+        RL_InfoScan.Text &= "<p><span style='font-size: 10pt'><strong>Missing ID recovery:</strong> compares descriptor symbols with binaries in " &
+            System.Net.WebUtility.HtmlEncode(matchingImageRoot) & " after the symbol collection is ready. This recursive image pass can take a while. It uses only a unique, plausible value at descriptor RVA + 0x8 when the PDB GUID and age match. This layout is experimental; unmatched or conflicting results remain unresolved.</span></p>"
         'Listen to Application Crashes and show CrashReporter.Net if one occurs.
         AddHandler Application.ThreadException, AddressOf CrashReporter.ApplicationThreadException
         AddHandler AppDomain.CurrentDomain.UnhandledException, AddressOf CrashReporter.CurrentDomainOnUnhandledException

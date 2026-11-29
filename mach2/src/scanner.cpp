@@ -26,6 +26,7 @@
 #include <capstone/capstone.h>
 #include "capstone_helpers.h"
 #include <DbgHelp.h>
+#include <cstring>
 
 const std::vector<mach2::Scanner::FeatureStage> mach2::Scanner::FeatureStages
 {
@@ -76,7 +77,18 @@ void mach2::Scanner::InternalGetFeaturesFromSymbolsAtPath(std::wstring const &sy
                         pdb_path /= find_data.cFileName;
 
                         ExecuteCallback(pdb_path);
-                        GetFeaturesFromSymbolAtPath(pdb_path, features);
+                        try
+                        {
+                            GetFeaturesFromSymbolAtPath(pdb_path, features);
+                        }
+                        catch (const std::bad_alloc&)
+                        {
+                            throw;
+                        }
+                        catch (const std::exception& error)
+                        {
+                            features.ScanErrors.push_back({ pdb_path.wstring(), StringToWideString(error.what()) });
+                        }
                     }
                 }
             }
@@ -112,7 +124,8 @@ mach2::Scanner::SymbolHitType mach2::Scanner::GetSymbolHitTypeFromSymbolName(std
     {
         return mach2::Scanner::SymbolHitType::DisabledByDefaultFlag;
     }
-    else if (symbolName.find(L"__private_descriptor") != std::wstring::npos)
+    else if (symbolName.find(L"__private_descriptor") != std::wstring::npos ||
+        symbolName.find(L"__descriptor") != std::wstring::npos)
     {
         return mach2::Scanner::SymbolHitType::Descriptor;
     }
@@ -163,9 +176,10 @@ std::wstring mach2::Scanner::GetFeatureNameFromSymbolName(std::wstring const &sy
     // e.g. Microsoft.Internal.FeatureStaging.Servicing.Feature_Servicing_Allow_SwitchToDesktop_25561487
     // e.g. Enable_Feature_Servicing_FatStuckThreadFix
 
-    auto expressions = std::array<std::wstring, 13> {
+    auto expressions = std::array<std::wstring, 14> {
         L"WilFeatureTraits_Feature_(\\w*)",
         L"Feature_(\\w*)__private",
+        L"Feature_(\\w*)__descriptor",
         L"Feature_(\\w*)_logged_traits",
         L"Is_Feature_(\\w*)_Enabled",
         L"EmptyCVariant_FeatureStaging_Feature_(\\w*)",
@@ -223,7 +237,7 @@ void mach2::Scanner::GetFeaturesFromSymbolAtPath(std::wstring const &path, mach2
     CComPtr<IDiaSymbol> root_symbol;
     ThrowIfFailed(session->get_globalScope(&root_symbol));
 
-    std::vector<CComPtr<IDiaEnumSymbols>> feature_symbol_search_results(4);
+    std::vector<CComPtr<IDiaEnumSymbols>> feature_symbol_search_results(5);
     ThrowIfFailed(session->findChildren(root_symbol, SymTagEnum::SymTagNull, L"*WilFeatureTraits_Feature_*",
         NameSearchOptions::nsfRegularExpression, &feature_symbol_search_results[0]));
 
@@ -235,6 +249,11 @@ void mach2::Scanner::GetFeaturesFromSymbolAtPath(std::wstring const &path, mach2
 
     ThrowIfFailed(session->findChildren(root_symbol, SymTagEnum::SymTagNull, L"*Feature_*_logged_traits*",
         NameSearchOptions::nsfRegularExpression, &feature_symbol_search_results[3]));
+
+    ThrowIfFailed(session->findChildren(root_symbol, SymTagEnum::SymTagNull, L"*Feature_*__descriptor",
+        NameSearchOptions::nsfRegularExpression, &feature_symbol_search_results[4]));
+
+    auto pdb_age = raw_pdb->QueryAge();
 
     unsigned long results_retrieved = 0;
     for each (auto feature_symbols in feature_symbol_search_results)
@@ -363,7 +382,7 @@ void mach2::Scanner::GetFeaturesFromSymbolAtPath(std::wstring const &path, mach2
 
             feature.Symbols.emplace(path, signature);
 
-            if (hit_type == Scanner::SymbolHitType::FeatureGetter)
+            if (hit_type == Scanner::SymbolHitType::FeatureGetter || hit_type == Scanner::SymbolHitType::Descriptor)
             {
                 DWORD location_type;
                 ThrowIfFailed(feature_symbol_hit->get_locationType(&location_type));
@@ -374,7 +393,14 @@ void mach2::Scanner::GetFeaturesFromSymbolAtPath(std::wstring const &path, mach2
                     ThrowIfFailed(hr);
                     if (hr == S_OK)
                     {
-                        feature.GetterRvasBySignature[signature].insert(rva);
+                        if (hit_type == Scanner::SymbolHitType::FeatureGetter)
+                        {
+                            feature.GetterRvasBySignature[signature].insert(rva);
+                        }
+                        else
+                        {
+                            feature.DescriptorRvasBySignatureAndAge[signature][pdb_age].insert(rva);
+                        }
                     }
                 }
             }
@@ -387,6 +413,21 @@ void mach2::Scanner::GetFeaturesFromSymbolAtPath(std::wstring const &path, mach2
         for (auto const& getter : unresolved_feature->GetterRvasBySignature)
         {
             features.FeaturesByGetterSymbolSignature[getter.first].insert(unresolved_feature);
+        }
+        for (auto const& descriptor : unresolved_feature->DescriptorRvasBySignatureAndAge)
+        {
+            features.FeaturesByDescriptorSymbolSignature[descriptor.first].insert(unresolved_feature);
+        }
+    }
+
+    // Descriptor symbols can exist for features whose state is known even when
+    // their numeric ID is not. Index every discovered feature for the image pass.
+    for (auto& feature_entry : features.FeaturesByName)
+    {
+        auto& feature = feature_entry.second;
+        for (auto const& descriptor : feature.DescriptorRvasBySignatureAndAge)
+        {
+            features.FeaturesByDescriptorSymbolSignature[descriptor.first].insert(&feature);
         }
     }
 
@@ -426,7 +467,28 @@ std::wstring mach2::Scanner::GetUniqueNameForDuplicateFeature(mach2::Scanner::Fe
 
 void mach2::Scanner::GetMissingFeatureIdsFromImagesAtPath(mach2::Scanner::Features& features, std::wstring const& symbol_path_root, std::wstring const& image_path_root)
 {
-    return InternalGetMissingFeatureIdsFromImagesAtPath(features, image_path_root);
+    InternalGetMissingFeatureIdsFromImagesAtPath(features, image_path_root);
+    for (auto& entry : features.FeaturesByName)
+    {
+        auto& feature = entry.second;
+        if (feature.DescriptorIdCandidates.size() == 1)
+        {
+            const auto candidate_id = *feature.DescriptorIdCandidates.begin();
+            if (feature.Id == 0)
+            {
+                feature.Id = candidate_id;
+                feature.IdRecoveredFromDescriptor = true;
+            }
+            else if (feature.Id != candidate_id)
+            {
+                feature.IdDescriptorConflict = true;
+            }
+        }
+        else if (feature.DescriptorIdCandidates.size() > 1)
+        {
+            feature.IdDescriptorConflict = true;
+        }
+    }
 }
 
 void mach2::Scanner::InternalGetMissingFeatureIdsFromImagesAtPath(mach2::Scanner::Features& features, std::wstring const& image_path_root)
@@ -475,14 +537,24 @@ void mach2::Scanner::InternalGetMissingFeatureIdsFromImagesAtPath(mach2::Scanner
 
 void mach2::Scanner::GetMissingFeatureIdsFromImageAtPath(std::wstring const& image_path, mach2::Scanner::Features& features)
 {
-    auto file_handle = CreateFile(image_path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
-    ThrowIfInvalidHandle(file_handle);
+    auto file_handle = CreateFile(image_path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, 0, nullptr);
+    if (file_handle == INVALID_HANDLE_VALUE)
+        return;
 
     auto file_mapping = CreateFileMapping(file_handle, nullptr, PAGE_READONLY, 0, 0, nullptr);
-    ThrowIfInvalidHandle(file_mapping);
+    if (file_mapping == nullptr)
+    {
+        CloseHandle(file_handle);
+        return;
+    }
 
     auto file_view = MapViewOfFile(file_mapping, FILE_MAP_READ, 0, 0, 0);
-    ThrowIf(file_view == nullptr);
+    if (file_view == nullptr)
+    {
+        CloseHandle(file_mapping);
+        CloseHandle(file_handle);
+        return;
+    }
 
     auto headers = ImageNtHeader(file_view);
     if (headers != nullptr)
@@ -490,6 +562,7 @@ void mach2::Scanner::GetMissingFeatureIdsFromImageAtPath(std::wstring const& ima
         if (headers->OptionalHeader.Magic == IMAGE_NT_OPTIONAL_HDR64_MAGIC)
         {
             GUID signature{};
+            DWORD image_pdb_age = 0;
             auto debug_entry = headers->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_DEBUG];
             if (debug_entry.Size > 0)
             {
@@ -500,12 +573,43 @@ void mach2::Scanner::GetMissingFeatureIdsFromImageAtPath(std::wstring const& ima
                     if (pdb_file_info->magic == PDB_FILE_INFO_MAGIC)
                     {
                         signature = pdb_file_info->signature;
+                        image_pdb_age = pdb_file_info->age;
                     }
                 }
             }
 
             if (!IsEqualGUID(signature, GUID{}))
             {
+                auto descriptor_features = features.FeaturesByDescriptorSymbolSignature.find(signature);
+                if (descriptor_features != features.FeaturesByDescriptorSymbolSignature.end())
+                {
+                    for (auto feature : descriptor_features->second)
+                    {
+                        auto descriptors_for_signature = feature->DescriptorRvasBySignatureAndAge.find(signature);
+                        if (descriptors_for_signature == feature->DescriptorRvasBySignatureAndAge.end())
+                            continue;
+
+                        auto descriptors_for_age = descriptors_for_signature->second.find(image_pdb_age);
+                        if (descriptors_for_age == descriptors_for_signature->second.end())
+                            continue;
+
+                        for (auto descriptor_rva : descriptors_for_age->second)
+                        {
+                            auto descriptor = static_cast<const std::uint8_t*>(ImageRvaToVa(headers, file_view, descriptor_rva, nullptr));
+                            if (descriptor == nullptr || IsBadReadPtr(descriptor, 12))
+                                continue;
+
+                            DWORD candidate_id = 0;
+                            std::memcpy(&candidate_id, descriptor + 8, sizeof(candidate_id));
+                            constexpr DWORD MinimumFeatureId = 10000;
+                            if (candidate_id >= MinimumFeatureId && candidate_id <= static_cast<DWORD>(INT_MAX))
+                            {
+                                feature->DescriptorIdCandidates.insert(candidate_id);
+                            }
+                        }
+                    }
+                }
+
                 csh handle;
                 SYSTEM_INFO system_info{};
                 GetNativeSystemInfo(&system_info);

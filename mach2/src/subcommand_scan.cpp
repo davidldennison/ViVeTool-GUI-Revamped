@@ -108,6 +108,8 @@ void WriteFeatureMapToFile(const mach2::Scanner::Features& features, const std::
     std::vector<std::wstring> stage_strings{ L"Unknown", L"Always Disabled", L"Disabled By Default", L"Enabled By Default", L"Always Enabled" };
 
     std::wofstream wide_output_stream(output_path);
+    if (!wide_output_stream)
+        throw std::runtime_error("Could not create the feature-list output file.");
     for (const auto & stage : mach2::Scanner::FeatureStages)
     {
         wide_output_stream << L"## " << stage_strings[static_cast<int>(stage) + 1] << L":" << std::endl << std::endl;
@@ -124,6 +126,14 @@ void WriteFeatureMapToFile(const mach2::Scanner::Features& features, const std::
                     for (auto& symbol : feature->Symbols)
                         wide_output_stream << L"  # " << symbol.Path << std::endl;
                 }
+                if (feature->IdRecoveredFromDescriptor)
+                {
+                    wide_output_stream << L"  # ID source: WIL descriptor from the PDB-matched image, value at RVA + 0x8 (experimental layout)" << std::endl;
+                }
+                if (feature->IdDescriptorConflict)
+                {
+                    wide_output_stream << L"  # ID warning: descriptor values conflict with another source or with each other; descriptor recovery was not applied" << std::endl;
+                }
                 wide_output_stream << std::endl;
             }
         }
@@ -131,6 +141,25 @@ void WriteFeatureMapToFile(const mach2::Scanner::Features& features, const std::
         wide_output_stream << std::endl;
     }
     wide_output_stream.close();
+    if (!wide_output_stream)
+        throw std::runtime_error("Failed while writing the feature-list output file.");
+}
+
+void WriteScanErrors(const mach2::Scanner::Features& features, const std::wstring& output_path)
+{
+    std::wofstream error_stream(output_path);
+    if (!error_stream)
+        throw std::runtime_error("Could not create the PDB scan error report.");
+
+    error_stream << L"Mach2 skipped " << features.ScanErrors.size() << L" PDB file(s) that could not be read.\n\n";
+    for (const auto& issue : features.ScanErrors)
+    {
+        error_stream << L"PDB: " << issue.Path << L"\n"
+            << L"Error: " << issue.Error << L"\n\n";
+    }
+    error_stream.close();
+    if (!error_stream)
+        throw std::runtime_error("Failed while writing the PDB scan error report.");
 }
 
 void ScanSubcommand(const std::string& symbols_path, const std::string& output_path, const std::string& image_path, bool omit_symbol_hits, bool use_capstone)
@@ -159,10 +188,22 @@ void ScanSubcommand(const std::string& symbols_path, const std::string& output_p
         if (writing_to_file)
         {
             WriteFeatureMapToFile(feature_map, wide_output_path, omit_symbol_hits);
+            WriteScanErrors(feature_map, wide_output_path + L".scan-errors.txt");
+            if (!feature_map.ScanErrors.empty())
+            {
+                std::wcout << L"Scan completed with " << feature_map.ScanErrors.size()
+                    << L" unreadable PDB file(s). Details: " << wide_output_path << L".scan-errors.txt" << std::endl;
+            }
         }
         else
         {
             WriteFeatureMapToScreen(feature_map, omit_symbol_hits);
+            if (!feature_map.ScanErrors.empty())
+            {
+                std::wcerr << L"Scan completed with " << feature_map.ScanErrors.size() << L" unreadable PDB file(s):" << std::endl;
+                for (const auto& issue : feature_map.ScanErrors)
+                    std::wcerr << L"  " << issue.Path << L": " << issue.Error << std::endl;
+            }
         }
     }
     catch (...)

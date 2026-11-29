@@ -87,14 +87,26 @@ namespace mach2
             mach2::Scanner::FeatureStage Stage = mach2::Scanner::FeatureStage::Unknown;
             std::unordered_set<Symbol, SymbolHasher> Symbols;
             std::unordered_map<GUID, std::unordered_set<DWORD>, GuidHasher, GuidComparer> GetterRvasBySignature;
+            std::unordered_map<GUID, std::unordered_map<DWORD, std::unordered_set<DWORD>>, GuidHasher, GuidComparer> DescriptorRvasBySignatureAndAge;
+            std::unordered_set<DWORD> DescriptorIdCandidates;
+            bool IdRecoveredFromDescriptor = false;
+            bool IdDescriptorConflict = false;
         };
 
         class Features
         {
         public:
+            struct ScanIssue
+            {
+                std::wstring Path;
+                std::wstring Error;
+            };
+
             std::unordered_map<std::wstring, mach2::Scanner::Feature> FeaturesByName;
             std::unordered_map<mach2::Scanner::FeatureStage, std::map<std::wstring, mach2::Scanner::Feature*>> FeaturesByStage;
             std::unordered_map<GUID, std::unordered_set<mach2::Scanner::Feature*>, GuidHasher, GuidComparer> FeaturesByGetterSymbolSignature;
+            std::unordered_map<GUID, std::unordered_set<mach2::Scanner::Feature*>, GuidHasher, GuidComparer> FeaturesByDescriptorSymbolSignature;
+            std::vector<ScanIssue> ScanErrors;
         };
 
         static const std::vector<FeatureStage> FeatureStages;

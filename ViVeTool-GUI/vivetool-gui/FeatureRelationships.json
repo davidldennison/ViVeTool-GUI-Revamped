@@ -1,0 +1,135 @@
+[
+  {
+    "build": "26300.8697",
+    "kind": "Prerequisite set",
+    "title": "Prerequisites for the new features",
+    "featureIds": [48433719, 61161244, 61161268, 61160789, 61161304, 61161283],
+    "note": "The guide lists this set as prerequisites for new features in this build, but does not map each prerequisite to a particular target feature. Treat this as a build-scoped lead, not a universal dependency rule."
+  },
+  {
+    "build": "26300.8687",
+    "kind": "Prerequisite set",
+    "title": "Prerequisites for the new features",
+    "featureIds": [61161244, 48433719, 61161283, 61161304, 58989177, 61161268, 61160789],
+    "note": "The guide lists this set as prerequisites for new features in this build, but does not map each prerequisite to a particular target feature. Treat this as a build-scoped lead, not a universal dependency rule."
+  },
+  {
+    "build": "26300.8142",
+    "kind": "Prerequisite set",
+    "title": "Prerequisites for the new features",
+    "featureIds": [58989092, 58989177, 48433719, 58989070],
+    "note": "The guide lists this set as prerequisites to run new features in this build, but does not map each prerequisite to a particular target feature."
+  },
+  {
+    "build": "26300.7877 and 26220.7877",
+    "kind": "Prerequisite set",
+    "title": "Prerequisites for the new features",
+    "featureIds": [58989177, 58989092, 58989070, 58989021, 58989002, 48433719],
+    "note": "The guide lists this set as prerequisites to run new features in these builds, but does not map each prerequisite to a particular target feature."
+  },
+  {
+    "build": "26340.9354",
+    "kind": "Related feature set",
+    "title": "Cross-device Resume changes",
+    "featureIds": [63440737, 62672833, 62779962, 62982927],
+    "note": "The guide lists these IDs together for this feature. It does not specify order or individual dependency direction."
+  },
+  {
+    "build": "26340.9354",
+    "kind": "Related feature set",
+    "title": "Magnifier multi-monitor support",
+    "featureIds": [61652615, 62719116, 62125982, 60964163],
+    "note": "The guide lists these IDs together for this feature. It does not specify order or individual dependency direction."
+  },
+  {
+    "build": "26340.9354",
+    "kind": "Related feature set",
+    "title": "Narrator Math Reading",
+    "featureIds": [60876709, 61048188],
+    "note": "The guide lists these IDs together for this feature. It does not specify order or individual dependency direction."
+  },
+  {
+    "build": "26340.9212",
+    "kind": "Related feature set",
+    "title": "WinUI file properties page in the Recycle Bin",
+    "featureIds": [61483244, 60490208],
+    "note": "The guide lists these IDs together for this feature. It does not specify order or individual dependency direction."
+  },
+  {
+    "build": "26340.9616",
+    "kind": "Related feature set",
+    "title": "Windows Search interface changes",
+    "featureIds": [59210771, 57259990, 58381341, 59210767],
+    "note": "The guide lists these IDs together for this feature. It does not specify order or individual dependency direction."
+  },
+  {
+    "build": "September 2026 update",
+    "kind": "Related feature set",
+    "title": "Modern Pointer Indicator options",
+    "featureIds": [27829265, 61457898],
+    "note": "The guide lists these IDs together for the modernized Pointer Indicator. It does not specify order or individual dependency direction."
+  },
+  {
+    "build": "November 2026 update",
+    "kind": "Alternative option",
+    "title": "Customizable context menu - option 1",
+    "featureIds": [60813048],
+    "note": "The guide lists this as option 1. Other options add IDs; the guide does not say these are universal prerequisites."
+  },
+  {
+    "build": "November 2026 update",
+    "kind": "Alternative option",
+    "title": "Customizable context menu - option 2",
+    "featureIds": [60813048, 49453572],
+    "note": "The guide lists this as option 2. Other options add IDs; the guide does not say these are universal prerequisites."
+  },
+  {
+    "build": "November 2026 update",
+    "kind": "Alternative option",
+    "title": "Customizable context menu - option 3",
+    "featureIds": [60813048, 61934903, 49453572],
+    "note": "The guide lists this as option 3. Other options add IDs; the guide does not say these are universal prerequisites."
+  },
+  {
+    "build": "June 2026 update",
+    "kind": "Related feature set",
+    "title": "Low Latency Profile",
+    "featureIds": [58989092, 60716524, 48433719, 61391826],
+    "note": "The guide lists these IDs together to enable Low Latency Profile. It does not specify order or individual dependency direction."
+  },
+  {
+    "build": "November 2026 update",
+    "kind": "Feature bundle",
+    "title": "Feature bundle",
+    "featureIds": [61161283],
+    "note": "The guide labels this ID a feature bundle but does not list the IDs it contains."
+  },
+  {
+    "build": "October 2026 update",
+    "kind": "Feature bundle",
+    "title": "Feature bundle",
+    "featureIds": [61161268],
+    "note": "The guide labels this ID a feature bundle but does not list the IDs it contains."
+  },
+  {
+    "build": "September 2026 update",
+    "kind": "Feature bundle",
+    "title": "Feature bundle",
+    "featureIds": [61161244],
+    "note": "The guide labels this ID a feature bundle but does not list the IDs it contains."
+  },
+  {
+    "build": "August 2026 update",
+    "kind": "Feature bundle",
+    "title": "Feature bundle",
+    "featureIds": [61160789],
+    "note": "The guide labels this ID a feature bundle but does not list the IDs it contains."
+  },
+  {
+    "build": "March 2026 update",
+    "kind": "Feature bundle",
+    "title": "Feature bundle",
+    "featureIds": [58989002],
+    "note": "The guide labels this ID a feature bundle but does not list the IDs it contains."
+  }
+]

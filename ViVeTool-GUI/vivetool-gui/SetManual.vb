@@ -25,6 +25,13 @@ Public Class SetManual
     ''' <param name="FeatureEnabledState">Specifies what Enabled State the Feature should be in. Can be either Enabled, Disabled or Default</param>
     Private Sub SetConfig_Manual(FeatureEnabledState As FeatureEnabledState)
         Try
+            Dim featureId As UInteger
+            If Not UInteger.TryParse(RTB_FeatureID.Text, featureId) OrElse featureId = 0UI Then
+                MessageBox.Show("Enter a valid, resolved feature ID greater than zero.",
+                                "Invalid feature ID", MessageBoxButtons.OK, MessageBoxIcon.Information)
+                Return
+            End If
+
             'Initialize Variables
             Dim _enabledStateOptions, _variant, _variantPayloadKind, _variantPayload, _group As Integer
             _enabledStateOptions = 1
@@ -33,7 +40,7 @@ Public Class SetManual
             'FeatureConfiguration Variable
             Dim _configs As New List(Of FeatureConfiguration) From {
                 New FeatureConfiguration() With {
-                    .FeatureId = CUInt(RTB_FeatureID.Text),
+                    .FeatureId = featureId,
                     .EnabledState = FeatureEnabledState,
                     .EnabledStateOptions = _enabledStateOptions,
                     .Group = _group,
@@ -48,10 +55,16 @@ Public Class SetManual
             'On Successful Operations; 
             'RtlFeatureManager.SetBootFeatureConfigurations(_configs) returns True
             'and RtlFeatureManager.SetLiveFeatureConfigurations(_configs, FeatureConfigurationSection.Runtime) returns 0
-            If Not RtlFeatureManager.SetBootFeatureConfigurations(_configs) OrElse RtlFeatureManager.SetLiveFeatureConfigurations(_configs, FeatureConfigurationSection.Runtime) >= 1 Then
+            Dim bootConfigurationAccepted As Boolean = RtlFeatureManager.SetBootFeatureConfigurations(_configs)
+            Dim runtimeStatus As Integer = Integer.MaxValue
+            If bootConfigurationAccepted Then
+                runtimeStatus = RtlFeatureManager.SetLiveFeatureConfigurations(_configs, FeatureConfigurationSection.Runtime)
+            End If
+            If Not bootConfigurationAccepted OrElse runtimeStatus >= 1 Then
                 Dim RTD As New RadTaskDialogPage With {
                     .Caption = " An Error occurred",
                     .Heading = "An Error occurred while trying to set Feature ID " & RTB_FeatureID.Text & " to " & FeatureEnabledState.ToString,
+                    .Text = If(Not bootConfigurationAccepted, "Windows did not accept the boot configuration.", "Windows accepted the boot configuration, but the runtime update returned " & runtimeStatus.ToString() & ". The feature may apply after a restart."),
                     .Icon = RadTaskDialogIcon.Error
                 }
                 RTD.CommandAreaButtons.Add(RadTaskDialogButton.Close)
