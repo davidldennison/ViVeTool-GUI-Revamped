@@ -5,8 +5,8 @@ This repository is a source snapshot assembled from three projects. The original
 | Component | Source | Base revision | Carried changes |
 |---|---|---|---|
 | ViVe | `https://github.com/davidldennison/ViVe` | `3f8c6a3425983412da1e8b26cd757c3aa17b3f25` | No local source edits in this snapshot. |
-| mach2 | `https://github.com/riverar/mach2` | `e20cf4d5f232ecd368ed84a128005fcdec731ca2` | Scanner fixes in `src/scanner.cpp` and `src/subcommand_scan.cpp`, plus updated x64 `msdia140.dll`. The tested `mach2.exe` is SHA-256 `C144A44B8FF689887C191FEAA0367FF9A3A236E39EDD99242CF271DA44CC376E`. |
-| ViVeTool-GUI | `https://github.com/davidldennison/ViVeTool-GUI` (same base tree as `PeterStrick/ViVeTool-GUI`) | `880ff2369575c0adc5d0752d9ec3104ad6095219` | GUI scaling/layout work, search-result preservation, group-15 reporting, and safer feature-row handling in `SetConfig`. The scanner project bundles the tested mach2 executable and matching x64 DIA DLL. |
+| mach2 | `https://github.com/riverar/mach2` | `e20cf4d5f232ecd368ed84a128005fcdec731ca2` | Shared scanner updates: `__descriptor` recognition and cautious ID recovery from matching PDB/image descriptors at candidate offset `+0x8`, conflict handling, per-PDB scan errors, and recursive image matching. The current bundled x64 `mach2.exe` SHA-256 is `5EDD5687C5DAE5D2BCF2E484AD809488C53B48A0C905526AC510EE2D085F4BA6`; it builds and passes `--help`, but this refreshed binary has not been re-run against the full symbol folder. The earlier `C144A44B...` build was the one confirmed by the user against that folder. |
+| ViVeTool-GUI | `https://github.com/davidldennison/ViVeTool-GUI` (same base tree as `PeterStrick/ViVeTool-GUI`) | `880ff2369575c0adc5d0752d9ec3104ad6095219` | GUI scaling/layout work, search-result preservation, group-15 reporting, and safer feature-row handling in `SetConfig`. The scanner project bundles the current shared mach2 executable and matching x64 DIA DLL. |
 
 ## Runtime data source
 
@@ -17,6 +17,7 @@ This repository is a source snapshot assembled from three projects. The original
 ## Scope
 
 - The initial Revamped snapshot is based on OG commit `36824cb`.
+- The `mach2/` and `ViVe/` tracked sources and the GUI's bundled Mach2/DIA files are kept in sync with OG; Revamped-only changes are in the GUI layer.
 - Revamped-only work is implemented in `ViVeTool-GUI/vivetool-gui/FeatureTools.vb` and `FeatureRelationships.json`; it adds a feature details view, status explanations, fuzzy search, and an explicit Google lookup.
 - The relationship catalog is based on the Pureinfotech guide, last updated November 23, 2026 and reviewed November 29, 2026. It distinguishes explicit prerequisite sets from IDs merely listed together.
 - The Velocity list picker is implemented in `VelocityFeatureLists.vb`; the existing Mach2 list source and feature parser remain available.
@@ -28,5 +29,5 @@ This repository is a source snapshot assembled from three projects. The original
 
 - The GUI and ViVe solutions built successfully in Release configuration from the combined draft.
 - The Revamped x64 Release GUI solution builds successfully with MSBuild 18.13.1 after reusing the local package cache from the OG checkout; the relationship JSON is copied alongside the GUI output.
-- The included mach2 executable is byte-for-byte identical to the executable in `C:\vive\v1.7_PRE_RELEASE_HOTFIX\mach2\mach2.exe` and the successful build output from `H:\_working\vivetool-symbol-scan-diagnostic-20261129\mach2-source`.
-- The successful mach2 MSBuild logs are under `C:\LOGS\MSBuild-Debug\`.
+- Mach2 Release x64 CLI and the Revamped GUI Release x64 solution build successfully; the bundled Mach2 binary passes `--help`.
+- Full-folder scanning has not been repeated with the refreshed `5EDD5687...` binary. The previously user-verified binary was `C144A44B...`.
