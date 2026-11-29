@@ -10,9 +10,9 @@ This repository is a source snapshot assembled from three projects. The original
 
 ## Scope
 
-- This is the conservative fixed edition: preserve upstream behavior and limit local changes to the verified bug fixes above.
+- The initial Revamped snapshot is based on OG commit `36824cb`; no Revamped-only features have been implemented yet.
+- The inherited baseline includes OG's fixes; new Revamped-only behavior should be kept distinct and documented here.
 - Keep each component's license and build instructions with its source.
-- Larger redesigns, additional scan roots, AI/API lookups, and other network-dependent features belong in the separate Revamped repository.
 - No unified installer or release packaging is added in this source snapshot.
 
 ## Build evidence
