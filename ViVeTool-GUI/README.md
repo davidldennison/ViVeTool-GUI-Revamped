@@ -14,6 +14,8 @@
 [![Quality Gate Status](https://sonarcloud.io/api/project_badges/measure?project=PeterStrick_ViVeTool-GUI&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=PeterStrick_ViVeTool-GUI)
 [![Translation](https://weblate.rawrr.dev/widgets/vivetool-gui/-/svg-badge.svg)](https://weblate.rawrr.dev/engage/vivetool-gui)
 
+> **Downstream build:** this is the ViVeTool-GUI-Revamped distribution, maintained by David Dennison. The upstream project documentation below is retained for reference; see the repository [CREDITS.md](../CREDITS.md), [VERSIONS.md](../VERSIONS.md), and [UPSTREAMS.md](../UPSTREAMS.md) for this build's attribution, scope, and changes.
+
 # ViVeTool GUI <img src="/images/icons8-advertisement-page-96.png" alt="ViVeTool GUI Logo" width="32"/> 
 ### Windows Feature Control GUI based on ViVeTool
 

@@ -1,3 +1,5 @@
+> Included in **ViVeTool-GUI-Revamped**, maintained by David Dennison. The upstream Mach2 documentation below is retained; see the repository [CREDITS.md](../CREDITS.md), [VERSIONS.md](../VERSIONS.md), and [UPSTREAMS.md](../UPSTREAMS.md) for attribution and downstream changes.
+
 # Mach2
 
 ![](./gfx/usage.png)

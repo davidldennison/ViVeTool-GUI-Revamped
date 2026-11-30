@@ -1,5 +1,7 @@
 # Windows Feature Name Clues
 
+Maintained by **David Dennison** for ViVeTool-GUI-Revamped. The source history and references below describe how the guide was assembled; this is a naming aid, not a substitute for upstream feature documentation. See [CREDITS.md](CREDITS.md) for attribution.
+
 This guide is a fallback for reading a feature's **name**, especially when the symbol scanner reports Feature ID `0`. It offers clues about terminology and likely component areas. It does not identify a feature's exact behavior, state, prerequisites, or a valid ViVeTool ID.
 
 ## How this guide was assembled

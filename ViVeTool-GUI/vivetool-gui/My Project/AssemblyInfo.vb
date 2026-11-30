@@ -8,11 +8,11 @@ Imports System.Runtime.InteropServices
 
 ' Review the values of the assembly attributes
 
-<Assembly: AssemblyTitle("ViVeTool GUI")>
-<Assembly: AssemblyDescription("Windows Feature Control GUI for ViVeTool")>
-<Assembly: AssemblyCompany("Peters Software Solutions")>
-<Assembly: AssemblyProduct("ViVeTool GUI")>
-<Assembly: AssemblyCopyright("Copyright © 2022 Peters Software Solutions")>
+<Assembly: AssemblyTitle("ViVeTool GUI Revamped")>
+<Assembly: AssemblyDescription("Feature discovery and Windows feature configuration GUI maintained by David Dennison")>
+<Assembly: AssemblyCompany("David Dennison")>
+<Assembly: AssemblyProduct("ViVeTool-GUI-Revamped")>
+<Assembly: AssemblyCopyright("Copyright © 2022 Peter Strick / Peters Software Solutions; modifications © 2026 David Dennison")>
 <Assembly: AssemblyTrademark("")> 
 
 <Assembly: ComVisible(False)>

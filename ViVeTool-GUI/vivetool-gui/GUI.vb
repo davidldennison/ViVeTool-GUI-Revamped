@@ -127,8 +127,8 @@ Partial Public Class GUI
     ''' Background Tasks to be executed in a Thread
     ''' </summary>
     Private Sub BackgroundTasks()
-        'Check for Updates
-        AutoUpdater.Start("https://raw.githubusercontent.com/PeterStrick/ViVeTool-GUI/master/UpdaterXML.xml")
+        'This downstream build does not use the upstream GUI's update feed.
+        'Enable updates only after this edition has its own published and verified feed.
 
         'Populate the Build Combo Box, but first check if the PC is connected to the Internet, otherwise the GUI will crash without giving any helpful Information on WHY
         PopulateBuildComboBox_Check()
@@ -160,7 +160,7 @@ Partial Public Class GUI
                        Dim RTD As New RadTaskDialogPage With {
                             .Caption = " A Network Exception occurred",
                             .Heading = "A Network Exception occurred",
-                            .Text = "ViVeTool-GUI is unable to populate the Build Combo Box, if the Device isn't connected to the Internet, or if the GitHub API is unreachable." & vbNewLine & vbNewLine & "You are still able to manually change a Feature ID by pressing F12, and able to load a local Feature List.",
+                            .Text = "ViVeTool-GUI-Revamped is unable to populate the Build Combo Box, if the Device isn't connected to the Internet, or if the GitHub API is unreachable." & vbNewLine & vbNewLine & "You are still able to manually change a Feature ID by pressing F12, and able to load a local Feature List.",
                             .Icon = RadTaskDialogIcon.ShieldWarningYellowBar
                         }
                        RTD.CommandAreaButtons.Add(RadTaskDialogButton.Close)
@@ -183,7 +183,7 @@ Partial Public Class GUI
             .Encoding = System.Text.Encoding.UTF8
         }
         WebClientRepo.Headers.Add(HttpRequestHeader.ContentType, "application/json; charset=utf-8")
-        WebClientRepo.Headers.Add(HttpRequestHeader.UserAgent, "PeterStrick/vivetool-gui")
+        WebClientRepo.Headers.Add(HttpRequestHeader.UserAgent, "ViVeTool-GUI-Revamped")
 
         'Get the "tree" array from the API JSON Result
         Try
@@ -256,7 +256,7 @@ Partial Public Class GUI
             .Encoding = System.Text.Encoding.UTF8
         }
         WebClientFeatures.Headers.Add(HttpRequestHeader.ContentType, "application/json; charset=utf-8")
-        WebClientFeatures.Headers.Add(HttpRequestHeader.UserAgent, "PeterStrick/vivetool-gui")
+        WebClientFeatures.Headers.Add(HttpRequestHeader.UserAgent, "ViVeTool-GUI-Revamped")
 
         'Get the "tree" array from the API JSON Result
         Try

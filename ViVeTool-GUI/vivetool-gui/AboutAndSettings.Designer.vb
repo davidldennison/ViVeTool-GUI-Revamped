@@ -93,7 +93,7 @@ Partial Class AboutAndSettings
         Me.RPVP_About.Location = New System.Drawing.Point(6, 38)
         Me.RPVP_About.Name = "RPVP_About"
         Me.RPVP_About.Size = New System.Drawing.Size(372, 284)
-        Me.RPVP_About.Text = "  About ViVeTool-GUI"
+        Me.RPVP_About.Text = "  About ViVeTool GUI Revamped"
         '
         'PB_AppImage
         '

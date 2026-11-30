@@ -124,7 +124,7 @@ Public NotInheritable Class VelocityFeatureListService
             Throw New InvalidDataException("The selected feature list path is invalid.")
         End If
 
-        Dim cacheRoot As String = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ViVeTool-GUI", "FeatureLists", "Velocity")
+        Dim cacheRoot As String = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ViVeTool-GUI-Revamped", "FeatureLists", "Velocity")
         Dim targetDirectory As String = Path.Combine(cacheRoot, entry.CommitSha, parts(0), parts(1))
         Dim targetPath As String = Path.Combine(targetDirectory, parts(2))
         If File.Exists(targetPath) AndAlso IsValidFeatureList(File.ReadAllText(targetPath)) Then Return targetPath

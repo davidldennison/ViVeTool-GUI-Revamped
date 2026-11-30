@@ -32,7 +32,7 @@ Namespace My
             If Environment.OSVersion.Version.Build >= 18963 Then
                 'OS Build Check passed.
             Else
-                MsgBox("You are running a unsupported Windows 10 Build. ViVe, ViVeTool and ViVeTool-GUI require Windows 10 Build 18963 or higher. Your Build is: " & Environment.OSVersion.Version.Build.ToString, vbCritical, "Unsupported Build")
+                MsgBox("You are running a unsupported Windows 10 Build. ViVe, ViVeTool and ViVeTool-GUI-Revamped requires Windows 10 Build 18963 or higher. Your Build is: " & Environment.OSVersion.Version.Build.ToString, vbCritical, "Unsupported Build")
                 Environment.Exit(-1)
             End If
 

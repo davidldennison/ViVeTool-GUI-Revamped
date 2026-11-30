@@ -1,6 +1,6 @@
 # ViVeTool-GUI-Revamped
 
-An experimental companion to `ViVeTool-GUI-OG`. This repository starts from the verified OG snapshot and keeps larger usability and feature-discovery work separate.
+Maintained by **David Dennison**. This is the feature-discovery edition, built from the verified `ViVeTool-GUI-OG` baseline. It is intentionally distinct from OG's conservative fixes and Remastered's compatibility/modernization experiments. See [VERSIONS.md](VERSIONS.md) for the differences and [CREDITS.md](CREDITS.md) for upstream attribution and license notes. Original authorship and license notices remain intact.
 
 ## Current Revamped features
 
@@ -13,13 +13,15 @@ The relationship catalog in `ViVeTool-GUI/vivetool-gui/FeatureRelationships.json
 
 The app does not call AI services or fetch relationship data automatically. Google and the source guide open in the browser only when the user chooses those menu items.
 
+The inherited automatic application-update check is disabled until the Revamped distribution has its own published and verified release feed. User-requested build-list and Velocity-list refreshes remain separate.
+
 The naming badge uses the local, source-controlled `ViVeTool-GUI/vivetool-gui/FeatureNamingGuide.json` catalog. It does not infer an ID or feature behavior from a name clue.
 
 ## Windows Velocity feature lists
 
 The **Lists** button opens a picker for the community-maintained [windows-velocity-feature-lists repository](https://github.com/phantomofearth/windows-velocity-feature-lists). **Refresh** reads the latest `main` commit and discovers available channel, architecture, and build text files. **Load** downloads only the selected `.txt` file, validates its format, and passes it through the existing feature-grid loader. The download is pinned to the catalog commit so the selected entry cannot change between refresh and download.
 
-Lists are cached under `%LOCALAPPDATA%\ViVeTool-GUI\FeatureLists\Velocity\<commit>\`. No list contents are bundled with this application. The picker does not substitute a nearby build when an exact one is absent; users should choose a list matching their Windows channel and build. The upstream repository has no GitHub release package, so the picker reads its source tree directly.
+Lists are cached under `%LOCALAPPDATA%\ViVeTool-GUI-Revamped\FeatureLists\Velocity\<commit>\`. No list contents are bundled with this application. The picker does not substitute a nearby build when an exact one is absent; users should choose a list matching their Windows channel and build. The upstream repository has no GitHub release package, so the picker reads its source tree directly.
 
 ## Planned next
 

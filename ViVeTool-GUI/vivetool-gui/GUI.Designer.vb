@@ -268,7 +268,7 @@ Partial Class GUI
         '
         '
         Me.RootElement.ApplyShapeToControl = True
-        Me.Text = "ViVeTool GUI"
+        Me.Text = "ViVeTool GUI Revamped"
         Me.ThemeName = "Fluent"
         CType(Me.RDDL_Build, System.ComponentModel.ISupportInitialize).EndInit()
         CType(Me.RSS_MainStatusStrip, System.ComponentModel.ISupportInitialize).EndInit()

@@ -1,4 +1,6 @@
-# Component provenance
+# ViVeTool-GUI-Revamped: component provenance
+
+Maintained by **David Dennison**. This is the feature-discovery edition; see [VERSIONS.md](VERSIONS.md) to distinguish it from OG and Remastered, and [CREDITS.md](CREDITS.md) for original authors and license notices.
 
 This repository is a source snapshot assembled from three projects. The original component histories remain separate; this file records their source revisions and the local fixes carried into this combined repository.
 
@@ -11,7 +13,7 @@ This repository is a source snapshot assembled from three projects. The original
 ## Runtime data source
 
 - The GUI can fetch plain-text build lists from [phantomofearth/windows-velocity-feature-lists](https://github.com/phantomofearth/windows-velocity-feature-lists). It discovers the repository's current `main` tree on user refresh and downloads the selected file from that pinned commit.
-- The catalog and list contents are not bundled. Selected files are cached under `%LOCALAPPDATA%\ViVeTool-GUI\FeatureLists\Velocity\<commit>\` and parsed by the existing GUI grid worker; no downloaded file is executed.
+- The catalog and list contents are not bundled. Selected files are cached under `%LOCALAPPDATA%\ViVeTool-GUI-Revamped\FeatureLists\Velocity\<commit>\` and parsed by the existing GUI grid worker; no downloaded file is executed.
 - The upstream tree had no `LICENSE` file or GitHub release asset when this integration was implemented (November 29, 2026). Keep the integration pull-based and do not redistribute or bundle upstream list contents unless the project's licensing terms are clarified.
 
 ## Scope

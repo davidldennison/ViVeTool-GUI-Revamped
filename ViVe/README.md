@@ -1,3 +1,5 @@
+> Included in **ViVeTool-GUI-Revamped**, maintained by David Dennison. The upstream ViVe documentation below is retained; see the repository [CREDITS.md](../CREDITS.md), [VERSIONS.md](../VERSIONS.md), and [UPSTREAMS.md](../UPSTREAMS.md) for attribution and downstream changes.
+
 # ViVe
 ViVe is a C# library you can use to make your own programs that interact with the A/B feature experiment mechanism found in Windows 10 & newer.
 

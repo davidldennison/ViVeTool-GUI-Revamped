@@ -1,4 +1,6 @@
-# Localization Infos
+# Localization Notes - ViVeTool-GUI-Revamped
+
+Maintained by David Dennison. The instructions below are inherited from the upstream ViVeTool-GUI project and may describe its Weblate instance and issue workflow; see the repository [CREDITS.md](../CREDITS.md) and [VERSIONS.md](../VERSIONS.md) for this downstream edition.
 
 ### With the addition of a Self-Hosted Weblate Instance, Translation of ViVeTool GUI and it's Feature Scanner is now done online, at https://weblate.rawrr.dev
 
