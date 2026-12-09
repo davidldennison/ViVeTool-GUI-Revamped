@@ -15,6 +15,7 @@
 'along with this program.  If not, see <https://www.gnu.org/licenses/>.
 Option Strict On
 Imports Telerik.WinControls, Telerik.WinControls.UI
+Imports System.Collections.Generic
 
 ''' <summary>
 ''' ViVeTool GUI - Feature Scanner
@@ -23,7 +24,198 @@ Public Class ScannerUI
     Private WithEvents Proc As Process
     Private Delegate Sub AppendStdOutDelegate(text As String)
     Private Delegate Sub AppendStdErrDelegate(text As String)
+    Private _rootPathField As TextBox
+    Private _serverChecks As New List(Of CheckBox)()
+    Private _serverPathFields As New List(Of TextBox)()
+    Private _customServerFields As New List(Of TextBox)()
+    Private _skipDownloadButton As Button
+    Private _stopDownloadButton As Button
+    Private ReadOnly _featureProcessGate As New Object()
+    Private _collection As SymbolCollection
+    Private _matchingImageRoot As String = "C:\"
+    Private _featureScanActive As Boolean
+    Private _downloadActive As Boolean
+    Private _closeAfterStop As Boolean
+    Private _setupConfigured As Boolean
+    Private _preferences As SymbolScanPreferences
     Public BuildNumber As String = My.Computer.Registry.GetValue("HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows NT\CurrentVersion", "CurrentBuildNumber", Nothing).ToString
+
+    Private Shared ReadOnly DefaultServerNames As String() = {
+        "Microsoft (default)", "NuGet symbols", "NVIDIA driver symbols", "CUDA Toolkit symbols"
+    }
+    Private Shared ReadOnly DefaultServerUrls As String() = {
+        "https://msdl.microsoft.com/download/symbols",
+        "https://symbols.nuget.org/download/symbols",
+        "https://driver-symbols.nvidia.com/",
+        "https://cudatoolkit-symbols.nvidia.com/"
+    }
+
+    Private Sub ConfigureScanSetupControls()
+        If _setupConfigured Then Return
+        _setupConfigured = True
+        FSW_SymbolPath.EnableRaisingEvents = False
+
+        Me.Text = "ViVeTool GUI - Revamped Feature Scanner"
+        Me.Size = New Size(880, 620)
+        Me.MinimumSize = New Size(850, 570)
+        RPVP_Setup.AutoScroll = True
+        RL_Introduction.Location = New Point(0, 3)
+        RL_Introduction.Size = New Size(820, 48)
+        RL_Introduction.Text = "Download matching PDBs for executable images under the selected root. Choose the symbol servers below, or scan an existing PDB folder directly with Mach2."
+        RL_Introduction.TextAlignment = ContentAlignment.TopLeft
+
+        Dim rootLabel = MakeSetupLabel("Scan root", 6, 58, 118)
+        _preferences = SymbolScanPreferences.Load()
+        Dim configuredRoot = If(String.IsNullOrWhiteSpace(_preferences.RootPath), "C:\", _preferences.RootPath)
+        _rootPathField = MakeSetupTextBox(configuredRoot, 131, 55, 581)
+        RPVP_Setup.Controls.Add(rootLabel)
+        RPVP_Setup.Controls.Add(_rootPathField)
+
+        RL_DbgPath.Location = New Point(6, 88)
+        RTB_DbgPath.Location = New Point(131, 84)
+        RTB_DbgPath.Size = New Size(581, 28)
+        RL_SymbolPath.Text = "Symbols folder"
+        RL_SymbolPath.Location = New Point(6, 119)
+        RTB_SymbolPath.Location = New Point(131, 115)
+        RTB_SymbolPath.Size = New Size(581, 28)
+        RTB_SymbolPath.ReadOnly = False
+        If String.IsNullOrWhiteSpace(RTB_SymbolPath.Text) Then
+            RTB_SymbolPath.Text = "F:\Symbols-FULL"
+        End If
+        RB_DbgPath_Browse.Location = New Point(718, 84)
+        RB_SymbolPath_Browse.Location = New Point(718, 115)
+
+        Dim defaultsBox As New GroupBox With {
+            .Text = "Symbol servers (Microsoft selected by default)",
+            .Location = New Point(6, 147),
+            .Size = New Size(808, 108),
+            .Anchor = AnchorStyles.Top Or AnchorStyles.Left Or AnchorStyles.Right
+        }
+        For index = 0 To DefaultServerNames.Length - 1
+            Dim rowY = 19 + index * 21
+            Dim selected = New CheckBox With {
+                .Text = DefaultServerNames(index),
+                .Checked = If(_preferences.EnabledDefaultServers IsNot Nothing AndAlso _preferences.EnabledDefaultServers.Count > index,
+                              _preferences.EnabledDefaultServers(index), index = 0),
+                .AutoSize = False,
+                .Location = New Point(8, rowY),
+                .Size = New Size(155, 20),
+                .Tag = index
+            }
+            Dim pathField = New TextBox With {
+                .Location = New Point(166, rowY),
+                .Size = New Size(630, 20),
+                .Anchor = AnchorStyles.Top Or AnchorStyles.Left Or AnchorStyles.Right,
+                .ReadOnly = True
+            }
+            _serverChecks.Add(selected)
+            _serverPathFields.Add(pathField)
+            defaultsBox.Controls.Add(selected)
+            defaultsBox.Controls.Add(pathField)
+        Next
+        RPVP_Setup.Controls.Add(defaultsBox)
+
+        Dim customBox As New GroupBox With {
+            .Text = "Additional symbol servers (optional; enter a URL or a complete srv*/symsrv* path)",
+            .Location = New Point(6, 260),
+            .Size = New Size(808, 133),
+            .Anchor = AnchorStyles.Top Or AnchorStyles.Left Or AnchorStyles.Right
+        }
+        For index = 0 To 4
+            Dim customLabel As New Label With {
+                .Text = "Server " & (index + 1).ToString(),
+                .Location = New Point(8, 21 + index * 21),
+                .Size = New Size(72, 20),
+                .TextAlign = ContentAlignment.MiddleLeft
+            }
+            Dim customField As New TextBox With {
+                .Location = New Point(82, 21 + index * 21),
+                .Size = New Size(714, 20),
+                .Anchor = AnchorStyles.Top Or AnchorStyles.Left Or AnchorStyles.Right
+            }
+            If _preferences.AdditionalServers IsNot Nothing AndAlso _preferences.AdditionalServers.Count > index Then
+                customField.Text = _preferences.AdditionalServers(index)
+            End If
+            _customServerFields.Add(customField)
+            customBox.Controls.Add(customLabel)
+            customBox.Controls.Add(customField)
+        Next
+        RPVP_Setup.Controls.Add(customBox)
+
+        Dim selectAll As New Button With {.Text = "Select all four", .Location = New Point(6, 400), .Size = New Size(140, 30)}
+        AddHandler selectAll.Click, Sub()
+                                        For Each server In _serverChecks
+                                            server.Checked = True
+                                        Next
+                                    End Sub
+        RPVP_Setup.Controls.Add(selectAll)
+        RB_Continue.Text = "Download Symbols"
+        RB_Continue.Location = New Point(303, 400)
+        RB_Continue.Size = New Size(150, 30)
+        _skipDownloadButton = New Button With {
+            .Text = "Scan Existing Symbols",
+            .Location = New Point(462, 400),
+            .Size = New Size(172, 30)
+        }
+        AddHandler _skipDownloadButton.Click, AddressOf SkipSymbolDownload_Click
+        RPVP_Setup.Controls.Add(_skipDownloadButton)
+
+        _stopDownloadButton = New Button With {
+            .Text = "Stop Download",
+            .Enabled = False,
+            .Location = New Point(692, 145),
+            .Size = New Size(120, 28),
+            .Anchor = AnchorStyles.Top Or AnchorStyles.Right
+        }
+        AddHandler _stopDownloadButton.Click, AddressOf StopDownload_Click
+        RPVP_DownloadPDB.Controls.Add(_stopDownloadButton)
+        RL_DownloadIntroduction.Location = New Point(6, 6)
+        RL_DownloadIntroduction.Text = "Collecting matching symbols from the selected image root. Detailed output is saved in the symbols folder. When collection finishes, this scanner starts Mach2 automatically. Stop ends collection and leaves downloaded files in place."
+        RL_DownloadIntroduction.Size = New Size(808, 125)
+        RTB_PDBDownloadStatus.Location = New Point(6, 184)
+        RTB_PDBDownloadStatus.Size = New Size(808, 285)
+
+        If String.IsNullOrWhiteSpace(RTB_DbgPath.Text) AndAlso IO.File.Exists(SymbolCollection.DefaultSymChk) Then
+            RTB_DbgPath.Text = SymbolCollection.DefaultSymChk
+        End If
+        UpdateDefaultServerPaths()
+        AddHandler RTB_SymbolPath.TextChanged, AddressOf SymbolPath_TextChanged
+    End Sub
+
+    Private Function MakeSetupLabel(text As String, x As Integer, y As Integer, width As Integer) As Label
+        Return New Label With {.Text = text, .Location = New Point(x, y), .Size = New Size(width, 24), .TextAlign = ContentAlignment.MiddleLeft}
+    End Function
+
+    Private Function MakeSetupTextBox(text As String, x As Integer, y As Integer, width As Integer) As TextBox
+        Return New TextBox With {.Text = text, .Location = New Point(x, y), .Size = New Size(width, 24), .Anchor = AnchorStyles.Top Or AnchorStyles.Left Or AnchorStyles.Right}
+    End Function
+
+    Private Sub SymbolPath_TextChanged(sender As Object, e As EventArgs)
+        UpdateDefaultServerPaths()
+    End Sub
+
+    Private Sub UpdateDefaultServerPaths()
+        For index = 0 To _serverPathFields.Count - 1
+            _serverPathFields(index).Text = DefaultServerUrls(index)
+        Next
+    End Sub
+
+    Private Function BuildSymbolServerPath() As String
+        Dim servers As New List(Of String)()
+        For index = 0 To _serverChecks.Count - 1
+            If _serverChecks(index).Checked Then servers.Add(DefaultServerUrls(index))
+        Next
+        servers.AddRange(_customServerFields.Select(Function(field) field.Text.Trim()).Where(Function(value) value.Length > 0))
+        Return SymbolCollection.BuildSymbolPath(RTB_SymbolPath.Text.Trim(), servers)
+    End Function
+
+    Private Sub SaveScanPreferences()
+        If _preferences Is Nothing Then _preferences = New SymbolScanPreferences()
+        _preferences.RootPath = _rootPathField.Text.Trim()
+        _preferences.EnabledDefaultServers = _serverChecks.Select(Function(item) item.Checked).ToList()
+        _preferences.AdditionalServers = _customServerFields.Select(Function(item) item.Text.Trim()).ToList()
+        _preferences.Save()
+    End Sub
 
     ''' <summary>
     ''' Debugging Tools/symchk.exe Path Browse Button
@@ -50,7 +242,7 @@ Public Class ScannerUI
     Private Sub RB_SymbolPath_Browse_Click(sender As Object, e As EventArgs) Handles RB_SymbolPath_Browse.Click
         Dim FBD As New FolderBrowserDialog With {
             .ShowNewFolderButton = True,
-            .Description = "Select a Folder to store the downloaded Debug Symbols into. The downloaded .pdb Files usually take up to 5~8GB of Space."
+            .Description = "Select a symbols folder to download into, or an existing PDB folder to scan."
         }
 
         If FBD.ShowDialog() = DialogResult.OK Then
@@ -75,255 +267,138 @@ Public Class ScannerUI
     ''' <param name="e">ToolTipTextNeeded EventArgs</param>
     Private Sub RTB_SymbolPath_ToolTipTextNeeded(sender As Object, e As ToolTipTextNeededEventArgs) Handles RTB_SymbolPath.ToolTipTextNeeded
         e.ToolTip.AutoPopDelay = 15000
-        e.ToolTipText = "The Downloaded Debug Symbols can be up to 5~8GB in size."
+        e.ToolTipText = "Use an existing PDB folder to regenerate the feature list without downloading again."
     End Sub
 
     ''' <summary>
-    ''' Continue Button. Checks if the Requirements are met by calling CheckPreReq()
+    ''' Start collection after validating the selected paths and symbol servers.
     ''' </summary>
     ''' <param name="sender">Default sender Object</param>
     ''' <param name="e">Default EventArgs</param>
     Private Sub RB_Continue_Click(sender As Object, e As EventArgs) Handles RB_Continue.Click
-        Dim BT As New Threading.Thread(AddressOf CheckPreReq) With {
-            .IsBackground = True
-        }
-        BT.SetApartmentState(Threading.ApartmentState.STA)
-        BT.Start()
-    End Sub
-
-    ''' <summary>
-    ''' Checks if the Requirements are met by checking if the path in RTB_DbgPath is valid and that the path in RTB_SymbolPath is writable
-    ''' </summary>
-    Private Sub CheckPreReq()
-        'First disable the Buttons
-        Invoke(Sub()
-                   RPBE_StatusProgressBar.Value1 = 10
-                   RB_Continue.Enabled = False
-                   RB_DbgPath_Browse.Enabled = False
-                   RB_SymbolPath_Browse.Enabled = False
-               End Sub)
-
-#Region "1. Check RTB_DbgPath"
-        'Check if the Path to symchk.exe is correct and if symchk.exe exists
-        If RTB_DbgPath.Text.EndsWith("\symchk.exe") AndAlso IO.File.Exists(RTB_DbgPath.Text) Then
-            Invoke(Sub() RPBE_StatusProgressBar.Value1 = 50)
-        Else
-            Dim RTD As New RadTaskDialogPage With {
-                    .Caption = " An Error occurred",
-                    .Heading = "An Error occurred",
-                    .Text = "An Error occurred while checking if the specified Path to symchk.exe is valid." & vbNewLine & vbNewLine & "Please be sure to enter a valid path to symchk.exe." & vbNewLine & "If you can not find symchk.exe, it is usually located at the Installation Directory of the Windows SDK\10\Debuggers\x64",
-                    .Icon = RadTaskDialogIcon.ShieldErrorRedBar
-                }
-
-            'Show the Message Box
-            RadTaskDialog.ShowDialog(RTD)
-
-            Invoke(Sub()
-                       RPBE_StatusProgressBar.Value1 = 0
-                       RTB_DbgPath.Text = Nothing
-                       RB_Continue.Enabled = True
-                       RB_DbgPath_Browse.Enabled = True
-                       RB_SymbolPath_Browse.Enabled = True
-                   End Sub)
-        End If
-#End Region
-
-#Region "2. Check RTB_SymbolPath"
-        'Check if the Application has Write Access to the specified symbol path
-        Invoke(Sub() RPBE_StatusProgressBar.Value1 = 80)
-
-        'If the Path in RTB_SymbolPath exists, and try to write a Test File to it
-        If IO.Directory.Exists(RTB_SymbolPath.Text) Then
-            Try
-                Dim WT = IO.File.CreateText(RTB_SymbolPath.Text & "\Test.txt")
-                WT.WriteLine("Test File")
-                WT.Close()
-
-                'Check if the Test File contains "Test File". If it does contain "Test File" then delete it and continue.
-                If IO.File.ReadAllText(RTB_SymbolPath.Text & "\Test.txt").Contains("Test File") Then
-                    IO.File.Delete(RTB_SymbolPath.Text & "\Test.txt")
-                Else
-                    Dim RTD As New RadTaskDialogPage With {
-                        .Caption = " An Error occurred",
-                        .Heading = "An Error occurred",
-                        .Text = "An Error occurred while trying to write a test file to " & RTB_SymbolPath.Text & vbNewLine & vbNewLine & "Please make sure that the application has write access to the folder, and that the folder isn't write protected.",
-                        .Icon = RadTaskDialogIcon.ShieldErrorRedBar
-                    }
-                    'Show the Message Box
-                    RadTaskDialog.ShowDialog(RTD)
-
-                    Invoke(Sub()
-                               RPBE_StatusProgressBar.Value1 = 0
-                               RTB_SymbolPath.Text = Nothing
-                               RB_Continue.Enabled = True
-                               RB_DbgPath_Browse.Enabled = True
-                               RB_SymbolPath_Browse.Enabled = True
-                           End Sub)
-                End If
-            Catch ex As Exception
-                'Create a Button that on Click, copies the Exception Text
-                Dim CopyExAndClose As New RadTaskDialogButton With {
-                    .Text = "Copy Exception and Close"
-                }
-                AddHandler CopyExAndClose.Click, New EventHandler(Sub()
-                                                                      Try
-                                                                          My.Computer.Clipboard.SetText(ex.ToString)
-                                                                      Catch clipex As Exception
-                                                                          'Do nothing
-                                                                      End Try
-                                                                  End Sub)
-
-                Dim RTD As New RadTaskDialogPage With {
-                        .Caption = " An Exception occurred",
-                        .Heading = "An Exception occurred",
-                        .Text = "An Exception occurred while trying to write a test file to " & RTB_SymbolPath.Text & vbNewLine & vbNewLine & "Please make sure that the application has write access to the folder, and that the folder isn't write protected.",
-                        .Icon = RadTaskDialogIcon.ShieldErrorRedBar
-                    }
-
-                'Add the Exception Text to the Expander
-                RTD.Expander.Text = ex.Message
-
-                'Set the Text for the "Collapse Info" and "More Info" Buttons
-                RTD.Expander.ExpandedButtonText = "Collapse Exception"
-                RTD.Expander.CollapsedButtonText = "Show Exception"
-
-                'Add the Button to the Message Box
-                RTD.CommandAreaButtons.Add(CopyExAndClose)
-
-                'Show the Message Box
-                RadTaskDialog.ShowDialog(RTD)
-
-                Invoke(Sub()
-                           RPBE_StatusProgressBar.Value1 = 0
-                           RTB_SymbolPath.Text = Nothing
-                           RB_Continue.Enabled = True
-                           RB_DbgPath_Browse.Enabled = True
-                           RB_SymbolPath_Browse.Enabled = True
-                       End Sub)
-            End Try
-        Else
-            Dim RTD As New RadTaskDialogPage With {
-                        .Caption = " An Error occurred",
-                        .Heading = "An Error occurred",
-                        .Text = "An Error occurred while trying to write a test file to the symbol folder." & vbNewLine & vbNewLine & "A symbol folder must be specified to download Program Debug Database files into.",
-                        .Icon = RadTaskDialogIcon.ShieldErrorRedBar
-                    }
-            'Show the Message Box
-            RadTaskDialog.ShowDialog(RTD)
-
-            Invoke(Sub()
-                       RPBE_StatusProgressBar.Value1 = 0
-                       RTB_SymbolPath.Text = Nothing
-                       RB_Continue.Enabled = True
-                       RB_DbgPath_Browse.Enabled = True
-                       RB_SymbolPath_Browse.Enabled = True
-                   End Sub)
-        End If
-#End Region
-
-        'Now if both Text Boxes aren't empty, enable the Download PDB Tab
-        If RTB_SymbolPath.Text = Nothing OrElse RTB_DbgPath.Text = Nothing Then
-            Invoke(Sub() RPBE_StatusProgressBar.Value1 = 0)
-        Else
-            'Disable the current Tab and move to the Download PDB Tab
-            Invoke(Sub()
-                       RPBE_StatusProgressBar.Value1 = 100
-                       RPVP_DownloadPDB.Enabled = True
-                       RPV_Main.SelectedPage = RPVP_DownloadPDB
-                       RPVP_Setup.Enabled = False
-                   End Sub)
-
-            'Save the Paths to My.Settings
-            My.Settings.DebuggerPath = RTB_DbgPath.Text
-            My.Settings.SymbolPath = RTB_SymbolPath.Text
+        If _downloadActive OrElse _featureScanActive Then Return
+        Try
+            _matchingImageRoot = IO.Path.GetFullPath(_rootPathField.Text.Trim())
+            _collection = New SymbolCollection(_matchingImageRoot, RTB_SymbolPath.Text.Trim(), RTB_DbgPath.Text.Trim(), BuildSymbolServerPath())
+            _collection.Validate()
+            SaveScanPreferences()
+            My.Settings.DebuggerPath = RTB_DbgPath.Text.Trim()
+            My.Settings.SymbolPath = IO.Path.GetFullPath(RTB_SymbolPath.Text.Trim())
             My.Settings.Save()
+            RPVP_Setup.Enabled = False
+            RPVP_Done.Enabled = False
+            RPVP_ScanPDB.Enabled = False
+            RPVP_DownloadPDB.Enabled = True
+            RPV_Main.SelectedPage = RPVP_DownloadPDB
+            RTB_PDBDownloadStatus.Clear()
+            _stopDownloadButton.Enabled = True
+            _downloadActive = True
+            Dim worker As New Threading.Thread(AddressOf DownloadPDBFiles) With {.IsBackground = True}
+            worker.Start()
+        Catch ex As Exception
+            MessageBox.Show(ex.Message, "Symbol collection setup", MessageBoxButtons.OK, MessageBoxIcon.Error)
+        End Try
+    End Sub
 
-            'Start the PDB Download automatically
-            DownloadPDBFiles()
+    Private Sub SkipSymbolDownload_Click(sender As Object, e As EventArgs)
+        If _downloadActive OrElse _featureScanActive Then Return
+        If Not IO.Directory.Exists(RTB_SymbolPath.Text.Trim()) Then
+            MessageBox.Show("Choose an existing folder containing PDB files. Results depend on the available symbols and matching images.", "Symbols folder required", MessageBoxButtons.OK, MessageBoxIcon.Information)
+            Return
         End If
+        If Not IO.File.Exists(IO.Path.Combine(Application.StartupPath, "mach2.exe")) Then
+            MessageBox.Show("mach2.exe was not found next to the scanner.", "Mach2 missing", MessageBoxButtons.OK, MessageBoxIcon.Error)
+            Return
+        End If
+        Try
+            _matchingImageRoot = IO.Path.GetFullPath(_rootPathField.Text.Trim())
+            If Not IO.Directory.Exists(_matchingImageRoot) Then Throw New IO.DirectoryNotFoundException("Image root not found: " & _matchingImageRoot)
+            My.Settings.SymbolPath = IO.Path.GetFullPath(RTB_SymbolPath.Text.Trim())
+            My.Settings.Save()
+            SaveScanPreferences()
+        Catch ex As Exception
+            MessageBox.Show(ex.Message, "Symbol folder", MessageBoxButtons.OK, MessageBoxIcon.Error)
+            Return
+        End Try
+        RPVP_Setup.Enabled = False
+        RPVP_Done.Enabled = False
+        RPVP_DownloadPDB.Enabled = False
+        RPVP_ScanPDB.Enabled = True
+        RPV_Main.SelectedPage = RPVP_ScanPDB
+        _featureScanActive = True
+        Dim worker As New Threading.Thread(AddressOf RunFeatureScan) With {.IsBackground = True}
+        worker.Start()
     End Sub
 
-    ''' <summary>
-    ''' Downloads all the .pdb files of C:\Windows\*.*, C:\Program Files\*.*, C:\Program Files (x86)\*.* to the path specified in My.Settings.SymbolPath
-    ''' </summary>
-    Private Sub DownloadPDBFiles()
-        'Set up the File System Watcher
-        FSW_SymbolPath.SynchronizingObject = Me
-        FSW_SymbolPath.Path = My.Settings.SymbolPath
+    Private Sub StopDownload_Click(sender As Object, e As EventArgs)
+        _stopDownloadButton.Enabled = False
+        If _collection IsNot Nothing Then _collection.Cancel()
+    End Sub
 
-        'Create a Process with Process StartInfo
-        Proc = New Process
-        With Proc.StartInfo
-            .FileName = My.Settings.DebuggerPath 'Path to symchk.exe
-            .UseShellExecute = False 'Required for Output/Error Redirection to work
-            .CreateNoWindow = True 'Required for Output/Error Redirection to work
-            .RedirectStandardError = True 'Enables Redirection of Error Output
-            .RedirectStandardOutput = True 'Enables Redirection of Standard Output
-        End With
+    Private Sub ScannerUI_FormClosing(sender As Object, e As FormClosingEventArgs) Handles MyBase.FormClosing
+        If Not _downloadActive AndAlso Not _featureScanActive Then Return
+        e.Cancel = True
+        _closeAfterStop = True
+        If _downloadActive AndAlso _collection IsNot Nothing Then _collection.Cancel()
+        SyncLock _featureProcessGate
+            If _featureScanActive AndAlso Proc IsNot Nothing Then
+                Try
+                    If Not Proc.HasExited Then Proc.Kill()
+                Catch ex As InvalidOperationException
+                    'The process may have already exited, or may not have started yet.
+                End Try
+            End If
+        End SyncLock
+    End Sub
 
-        Dim RTD_SymChk As New RadTaskDialogPage With {
-                                .Caption = " An Error occurred",
-                                .Heading = "An Error occurred",
-                                .Text = "An Error occurred while downloading the symbol files." & vbNewLine & vbNewLine & "Check if yo have access to symchk.exe and that your Antivirus isn't blocking it.",
-                                .Icon = RadTaskDialogIcon.ShieldErrorRedBar
-                            }
-
-        'Get the .pdb files of C:\Windows\*.* - Recursively
-        Try
-            Proc.StartInfo.Arguments = "/r ""C:\Windows"" /oc """ & My.Settings.SymbolPath & """ /cn"
-            Proc.Start()
-            Proc.BeginErrorReadLine()
-            Proc.BeginOutputReadLine()
-            Proc.WaitForExit()
-            Proc.CancelOutputRead()
-            Proc.CancelErrorRead()
-        Catch ex As Exception
-            'Show the Message Box
-            RadTaskDialog.ShowDialog(RTD_SymChk)
-        End Try
-
-        'Get the .pdb files of C:\Program Files\*.* - Recursively
-        Try
-            Proc.StartInfo.Arguments = "/r ""C:\Program Files"" /oc """ & My.Settings.SymbolPath & """ /cn"
-            Proc.Start()
-            Proc.BeginErrorReadLine()
-            Proc.BeginOutputReadLine()
-            Proc.WaitForExit()
-            Proc.CancelOutputRead()
-            Proc.CancelErrorRead()
-        Catch ex As Exception
-            'Show the Message Box
-            RadTaskDialog.ShowDialog(RTD_SymChk)
-        End Try
-
-        'Get the .pdb files of C:\Program Files (x86)\*.* - Recursively
-        Try
-            Proc.StartInfo.Arguments = "/r ""C:\Program Files (x86)"" /oc """ & My.Settings.SymbolPath & """ /cn"
-            Proc.Start()
-            Proc.BeginErrorReadLine()
-            Proc.BeginOutputReadLine()
-            Proc.WaitForExit()
-            Proc.CancelOutputRead()
-            Proc.CancelErrorRead()
-        Catch ex As Exception
-            'Show the Message Box
-            RadTaskDialog.ShowDialog(RTD_SymChk)
-        End Try
-
-        'Disable the current tab and move to the Scan PDB Tab
+    Private Sub FinishOperation()
         Invoke(Sub()
-                   RPVP_ScanPDB.Enabled = True
-                   RPV_Main.SelectedPage = RPVP_ScanPDB
-                   RPVP_DownloadPDB.Enabled = False
+                   _downloadActive = False
+                   _featureScanActive = False
+                   _stopDownloadButton.Enabled = False
+                   RPVP_Setup.Enabled = True
+                   If _closeAfterStop Then Me.Close()
                End Sub)
-        ScanPDBFiles()
     End Sub
 
-    ''' <summary>
-    ''' If the Process encounters an Error, send the Error Output to AppendStdErr
-    ''' </summary>
-    ''' <param name="sender">Default sender Object</param>
-    ''' <param name="e">DataReceived EventArgs</param>
+    Private Sub RunFeatureScan()
+        Try
+            ScanPDBFiles()
+        Finally
+            FinishOperation()
+        End Try
+    End Sub
+
+    Private Sub DownloadPDBFiles()
+        Try
+            Dim result = _collection.Run(Sub(line) AppendStdOut(line & Environment.NewLine))
+            If _closeAfterStop Then Return
+            If _collection.Cancelled Then
+                AppendStdOut("Collection stopped. Downloaded symbols remain in the selected folder." & Environment.NewLine)
+                Return
+            End If
+            If Not _collection.HasSummary Then
+                Throw New InvalidOperationException("SymChk exited without a completion summary (exit code " & result.ToString() & "). See " & _collection.LogPath)
+            End If
+            AppendStdOut("Symbol collection finished. Log: " & _collection.LogPath & Environment.NewLine)
+            Invoke(Sub()
+                       _featureScanActive = True
+                       _downloadActive = False
+                       _stopDownloadButton.Enabled = False
+                       RPVP_DownloadPDB.Enabled = False
+                       RPVP_ScanPDB.Enabled = True
+                       RPV_Main.SelectedPage = RPVP_ScanPDB
+                   End Sub)
+            If Not _closeAfterStop Then ScanPDBFiles()
+        Catch ex As Exception
+            If Not _closeAfterStop Then
+                Invoke(Sub() MessageBox.Show(ex.Message, "Symbol collection stopped", MessageBoxButtons.OK, MessageBoxIcon.Error))
+            End If
+        Finally
+            FinishOperation()
+        End Try
+    End Sub
+
     Private Sub MyProcess_ErrorDataReceived(sender As Object, e As DataReceivedEventArgs) Handles Proc.ErrorDataReceived
         AppendStdErr(e.Data & Environment.NewLine)
     End Sub
@@ -344,8 +419,12 @@ Public Class ScannerUI
     Private Sub AppendStdOut(text As String)
         If RTB_PDBDownloadStatus.InvokeRequired Then
             Dim myDelegate As New AppendStdOutDelegate(AddressOf AppendStdOut)
-            Invoke(myDelegate, text)
+            If Not IsDisposed AndAlso IsHandleCreated Then BeginInvoke(myDelegate, text)
         Else
+            If RTB_PDBDownloadStatus.TextLength > 50000 Then
+                RTB_PDBDownloadStatus.Select(0, 25000)
+                RTB_PDBDownloadStatus.SelectedText = "[Earlier status removed from the window; full details remain in the scan log.]" & Environment.NewLine
+            End If
             RTB_PDBDownloadStatus.AppendText(text)
         End If
     End Sub
@@ -357,7 +436,7 @@ Public Class ScannerUI
     Private Sub AppendStdErr(text As String)
         If RTB_PDBDownloadStatus.InvokeRequired Then
             Dim myDelegate As New AppendStdErrDelegate(AddressOf AppendStdErr)
-            Invoke(myDelegate, text)
+            If Not IsDisposed AndAlso IsHandleCreated Then BeginInvoke(myDelegate, text)
         Else
             RTB_PDBDownloadStatus.AppendText(text)
         End If
@@ -372,35 +451,24 @@ Public Class ScannerUI
         RTB_PDBDownloadStatus.AppendText("[" & Date.Now.TimeOfDay.Hours & ":" & Date.Now.TimeOfDay.Minutes & "] Symbol " & e.Name & " downloaded." & vbNewLine)
     End Sub
 
-    Private Function GetMatchingImageRoot() As String
-        Dim windowsPath = Environment.GetFolderPath(Environment.SpecialFolder.Windows)
-        Dim imageRoot = IO.Path.GetPathRoot(windowsPath)
-        If String.IsNullOrWhiteSpace(imageRoot) Then
-            Throw New InvalidOperationException("Could not determine the Windows volume root for image matching.")
-        End If
-        Return imageRoot
-    End Function
-
-    ''' <summary>
-    ''' Scan the PDB Files. Will also create and start a new Thread that calls ScanPDBFiles_Calculation
-    ''' </summary>
     Private Sub ScanPDBFiles()
-        'Start the calculation of Files/Folders/Folder Size of the Symbol Folder
-        Dim ScanPDBFiles_Calculation_Thread As New Threading.Thread(AddressOf ScanPDBFiles_Calculation) With {
-            .IsBackground = True
-        }
-        ScanPDBFiles_Calculation_Thread.SetApartmentState(Threading.ApartmentState.MTA)
-        ScanPDBFiles_Calculation_Thread.Start()
+        Invoke(Sub()
+                   RL_SymbolSize.Text = "Symbol folder: " & My.Settings.SymbolPath
+                   RL_SymbolFiles.Text = "Scanning PDBs with Mach2..."
+                   RL_SymbolFolders.Text = "Matching image root: " & _matchingImageRoot
+               End Sub)
 
         'Scan the .pdb files
+        Proc = New Process()
         With Proc.StartInfo
             .FileName = Application.StartupPath & "\mach2.exe" 'Path to mach2.exe
-            Dim matchingImageRoot = GetMatchingImageRoot()
-            .Arguments = "scan """ & My.Settings.SymbolPath & """ -i " & matchingImageRoot & " -o """ & My.Settings.SymbolPath & "\" & BuildNumber & ".txt"" -u -s"
+            Dim matchingImageRoot = SymbolCollection.QuoteArgument(_matchingImageRoot)
+            .Arguments = "scan " & SymbolCollection.QuoteArgument(My.Settings.SymbolPath) & " -i " & matchingImageRoot &
+                         " -o " & SymbolCollection.QuoteArgument(IO.Path.Combine(My.Settings.SymbolPath, BuildNumber & ".txt")) & " -u -s"
             .WorkingDirectory = Application.StartupPath 'Set the Working Directory to the path of mach2
             .UseShellExecute = True 'mach2 will crash without this
             .CreateNoWindow = False 'Create a Window
-            .WindowStyle = ProcessWindowStyle.Minimized 'Minimize the Window
+            .WindowStyle = ProcessWindowStyle.Hidden 'Keep the scanner workflow in this form
             .RedirectStandardError = False 'mach2 will crash without this
             .RedirectStandardOutput = False 'mach2 will crash without this
         End With
@@ -415,8 +483,13 @@ Public Class ScannerUI
             End If
 
             Do
-                Proc.Start()
+                If _closeAfterStop Then Exit Do
+                SyncLock _featureProcessGate
+                    If _closeAfterStop Then Exit Do
+                    Proc.Start()
+                End SyncLock
                 Proc.WaitForExit()
+                If _closeAfterStop Then Exit Do
 
                 If Proc.ExitCode = 0 Then
                     Dim scanOutputPath = IO.Path.Combine(My.Settings.SymbolPath, BuildNumber & ".txt")
@@ -441,7 +514,7 @@ Public Class ScannerUI
                 Invoke(Sub()
                            retryChoice = MessageBox.Show(
                                "Mach2 could not complete the symbol scan (exit code " & Proc.ExitCode.ToString() & ")." & vbNewLine &
-                               "Check the console for details. Retry the scan?",
+                               "Verify the selected symbols folder and matching image root. Retry the scan?",
                                "Feature scan failed", MessageBoxButtons.RetryCancel, MessageBoxIcon.Error, MessageBoxDefaultButton.Button2)
                        End Sub)
                 If retryChoice <> DialogResult.Retry Then Exit Do
@@ -453,6 +526,11 @@ Public Class ScannerUI
                    End Sub)
         End Try
 
+        SyncLock _featureProcessGate
+            Proc.Dispose()
+            Proc = Nothing
+        End SyncLock
+        If _closeAfterStop Then Return
         If Not scanSucceeded Then
             Invoke(Sub() RTB_PDBDownloadStatus.AppendText("Scan failed or was cancelled. Correct the error and start a new scan." & vbNewLine))
             Return
@@ -466,62 +544,6 @@ Public Class ScannerUI
                End Sub)
         Done()
     End Sub
-
-    ''' <summary>
-    ''' Calculates the File/Folder Size and the Folder Amount of the Symbol Folder, while the application is scanning the PDB Files
-    ''' </summary>
-    Private Sub ScanPDBFiles_Calculation()
-        'Set Labels
-        Invoke(Sub()
-                   RL_SymbolSize.Text = "Current Size of " & My.Settings.SymbolPath & ": " & "Calculating..."
-                   RL_SymbolFiles.Text = "Total Files in " & My.Settings.SymbolPath & ": " & "Calculating..."
-                   RL_SymbolFolders.Text = "Total Folders in " & My.Settings.SymbolPath & ": " & "Calculating..."
-               End Sub)
-
-        'Calculate Size of the Symbol Folder
-        Try
-            Dim SymbolFolderSize As Long = GetDirSize(My.Settings.SymbolPath)
-            Invoke(Sub() RL_SymbolSize.Text = "Current Size of " & My.Settings.SymbolPath & ": " & FormatNumber(SymbolFolderSize / 1024 / 1024 / 1024, 1) & " GB")
-        Catch ex As Exception
-            Invoke(Sub() RL_SymbolSize.Text = "Current Size of " & My.Settings.SymbolPath & ": IO Error")
-        End Try
-
-        'Calculate amount of Total Files in the Symbol Folder
-        Try
-            Dim TotalFiles As Integer = IO.Directory.GetFiles(My.Settings.SymbolPath, "*.*").Count
-            Invoke(Sub() RL_SymbolFiles.Text = "Total Files in " & My.Settings.SymbolPath & ": " & TotalFiles.ToString)
-        Catch ex As Exception
-            Invoke(Sub() RL_SymbolFiles.Text = "Total Files in " & My.Settings.SymbolPath & ": IO Error")
-        End Try
-
-        'Calculate amount of Total Folders in the Symbol Folder
-        Try
-            Dim TotalFolders As Integer = IO.Directory.GetDirectories(My.Settings.SymbolPath).Count
-            Invoke(Sub() RL_SymbolFolders.Text = "Total Folders in " & My.Settings.SymbolPath & ": " & TotalFolders.ToString)
-        Catch ex As Exception
-            Invoke(Sub() RL_SymbolFolders.Text = "Total Folders in " & My.Settings.SymbolPath & ": IO Error")
-        End Try
-
-    End Sub
-
-    ''' <summary>
-    ''' Variable that stores the Total File Size of the Symbol Folder
-    ''' </summary>
-    Dim TotalSize As Long = 0
-
-    ''' <summary>
-    ''' Functions that get's the total Size of a Folder
-    ''' </summary>
-    ''' <param name="RootFolder">Folder to get the total Size from</param>
-    ''' <returns>Total Folder Size of RootFolder as Long</returns>
-    Public Function GetDirSize(RootFolder As String) As Long
-        Dim FolderInfo = New IO.DirectoryInfo(RootFolder)
-        For Each File In FolderInfo.GetFiles : TotalSize += File.Length
-        Next
-        For Each SubFolderInfo In FolderInfo.GetDirectories : GetDirSize(SubFolderInfo.FullName)
-        Next
-        Return TotalSize
-    End Function
 
     ''' <summary>
     ''' Last things to do in the Done Tab.
@@ -668,9 +690,8 @@ Public Class ScannerUI
     ''' <param name="sender">Default sender Object</param>
     ''' <param name="e">Default EventArgs</param>
     Private Sub ScannerUI_Load(sender As Object, e As EventArgs) Handles MyBase.Load
-        Dim matchingImageRoot = GetMatchingImageRoot()
-        RL_InfoScan.Text &= "<p><span style='font-size: 10pt'><strong>Missing ID recovery:</strong> compares descriptor symbols with binaries in " &
-            System.Net.WebUtility.HtmlEncode(matchingImageRoot) & " after the symbol collection is ready. This recursive image pass can take a while. It uses only a unique, plausible value at descriptor RVA + 0x8 when the PDB GUID and age match. This layout is experimental; unmatched or conflicting results remain unresolved.</span></p>"
+        ConfigureScanSetupControls()
+        RL_InfoScan.Text = "Mach2 scans the selected PDB folder and writes a feature list into that folder. Both download-and-scan and Scan Existing Symbols use this same workflow. Matching images are searched under the selected scan root. Results depend on the symbols and matching images available."
         'Listen to Application Crashes and show CrashReporter.Net if one occurs.
         AddHandler Application.ThreadException, AddressOf CrashReporter.ApplicationThreadException
         AddHandler AppDomain.CurrentDomain.UnhandledException, AddressOf CrashReporter.CurrentDomainOnUnhandledException

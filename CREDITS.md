@@ -1,8 +1,8 @@
 # Credits and notices
 
-## ViVeTool Remastered
+## ViVeTool-GUI-Revamped
 
-ViVeTool Remastered is maintained by **David Dennison**. It is a downstream combination and modification of the projects below, not an official release of any upstream project. David's work covers the combined distribution, documented fixes, GUI improvements, scanner changes, and build integration recorded in [UPSTREAMS.md](UPSTREAMS.md). This maintainer credit does not replace or remove the original authors' rights or notices.
+ViVeTool-GUI-Revamped is maintained by **David Dennison**. It is a downstream combination and modification of the projects below, not an official release of any upstream project. David's work covers the combined distribution, documented fixes, GUI improvements, feature-discovery work, scanner changes, and build integration recorded in [UPSTREAMS.md](UPSTREAMS.md). This maintainer credit does not replace or remove the original authors' rights or notices.
 
 ## Upstream projects
 

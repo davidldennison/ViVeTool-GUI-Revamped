@@ -17,6 +17,12 @@ The inherited automatic application-update check is disabled until the Revamped 
 
 The naming badge uses the local, source-controlled `ViVeTool-GUI/vivetool-gui/FeatureNamingGuide.json` catalog. It does not infer an ID or feature behavior from a name clue.
 
+## Feature scanner
+
+The existing scanner form now supports a configurable scan root, the four Microsoft/NuGet/NVIDIA/CUDA server presets (Microsoft selected initially), and five additional server fields on the setup page. **Download Symbols** collects symbols and then starts the existing Mach2 scan workflow. **Scan Existing Symbols** regenerates a missing feature TXT directly from an existing PDB folder, using that same Mach2 integration and the selected image root. It does not require SymChk or download symbols again.
+
+Collection uses one recursive SymChk process with buffered logs and limited UI updates. Stop or closing the application ends the operation. There is no pause, resume, persistent scan queue, or checkpoint system. Previously downloaded symbols remain cached. See [SYMBOL-SCANNER.md](SYMBOL-SCANNER.md) for usage and the separate CLI.
+
 ## Windows Velocity feature lists
 
 The **Lists** button opens a picker for the community-maintained [windows-velocity-feature-lists repository](https://github.com/phantomofearth/windows-velocity-feature-lists). **Refresh** reads the latest `main` commit and discovers available channel, architecture, and build text files. **Load** downloads only the selected `.txt` file, validates its format, and passes it through the existing feature-grid loader. The download is pinned to the catalog commit so the selected entry cannot change between refresh and download.
@@ -25,7 +31,6 @@ Lists are cached under `%LOCALAPPDATA%\ViVeTool-GUI-Revamped\FeatureLists\Veloci
 
 ## Planned next
 
-- Add configurable symbol scan locations.
 - Enrich ambiguous feature names with Windows metadata or other local system information.
 - Offer optional AI explanations with clear control over any outbound requests.
 
